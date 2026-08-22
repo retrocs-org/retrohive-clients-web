@@ -1,35 +1,32 @@
 # Changelog
 
-## 1.0.0 — 2026-08-22
+## 1.0.0
 
-First published release. The browser interface to a RetroHive engine.
-
-### Browsing
-- Collection, software, hardware, video and audio, each with their own shelves
+- Collection, software, hardware, video and audio shelves
 - Search across titles, studios and catalogue numbers
 - Filter by platform, category, location, tag, status and condition
 - Sort by title, year, price or when it was added
-- Card and row views, with cover art
-- Wanted and sold lists beside the shelf
-
-### Entries
-- Add and edit screens shaped to what the entry is
-- Compatible hardware and environments, narrowed to the platform chosen
+- Card and row views
+- Wanted and sold lists
+- Add and edit screens per kind of entry
+- Compatible hardware and environments, narrowed to the platform
 - Photographs, with a viewer and a cover picker
-- Metadata lookups with a review step before anything is written
-- Valuations, recorded by hand or fetched, with a price chart
-- Purchase and sale, each with its own date and currency
-
-### Managing
-- Libraries, members, invitations and ownership
-- Categories, platforms, hardware models, environments, tags and credit roles
-- Locations as a tree, with floors
+- Metadata lookups with a review step
+- Valuations, fetched or recorded by hand
+- A price chart against what was paid
+- Purchase and sale, each with its own currency
+- Library management: members, invitations and ownership
+- Category, platform and hardware model editors
+- Environment, tag and credit role editors
+- Location editor, with floors
 - People and companies
-
-### Administration
-- Instance settings, users, libraries, statistics and logs
-- Registration, mail, appearance and metadata sources
-
-### Account
-- Profile, avatar, notifications, API tokens and library access
+- Instance settings
+- Instance users
+- Instance libraries
+- Instance statistics
+- Instance logs
+- Registration, mail and appearance settings
+- Metadata source settings
+- Profile, avatar and notification preferences
+- API tokens
 - Several instances, switched from the account menu
