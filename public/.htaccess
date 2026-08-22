@@ -1,0 +1,25 @@
+# RetroHive web client - route everything through the front controller.
+# Requires mod_rewrite and "AllowOverride All" on this directory.
+#
+# No Authorization-header passthrough here, unlike the monolith's own
+# public/.htaccess: this app is session-authenticated against the core
+# engine's API on the server side (CoreEngineClient carries its own bearer
+# token), never asked to forward one from a browser.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Serve real files and directories as-is (CSS, JS, any static asset).
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+DirectoryIndex index.php
+Options -Indexes

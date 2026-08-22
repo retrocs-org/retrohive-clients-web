@@ -1,0 +1,11 @@
+# No config.local.php equivalent exists here on purpose - this application
+# holds no database credentials, only a URL and a bearer token per session.
+# Nothing this file ignores is a secret; it is ignored for tidiness, not safety.
+#
+# No /public/uploads/ entry either - this app has no uploads directory. Photos
+# live on the core engine and are served from CORE_ENGINE_UPLOADS_URL; see
+# src/config.php.
+
+.DS_Store
+*.log
+.env
