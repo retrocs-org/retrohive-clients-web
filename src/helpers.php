@@ -161,6 +161,27 @@ function instance_logos(): array
 }
 
 /**
+ * What money this instance counts in.
+ *
+ * From `/meta`, which answers without a token, and kept in the session like the
+ * logos beside it - it changes about as often, and asking on every form draw
+ * would be a request per page for a three-letter string.
+ *
+ * Used as the default for a sale's currency: somebody recording what a copy went
+ * for locally is not quoting dollars, and offering "not sold" as a currency was
+ * asking a question the status field already answers.
+ */
+function instance_currency(): string
+{
+    if (isset($_SESSION['instance_currency']) && is_string($_SESSION['instance_currency'])) {
+        return $_SESSION['instance_currency'];
+    }
+    [$body, $status] = CoreEngineClient::forSession()->get('/meta');
+    $currency = $status === 200 ? (string) ($body['data']['currency'] ?? '') : '';
+    return $_SESSION['instance_currency'] = strtoupper($currency);
+}
+
+/**
  * The library every company picker should be drawn from.
  *
  * Companies became per-library when vendors and companies were merged, and the

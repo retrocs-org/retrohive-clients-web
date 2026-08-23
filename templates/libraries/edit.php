@@ -58,14 +58,6 @@ $grantable = $library['invitable_levels'] ?? ['viewer'];
         <option value="private" <?= $library['kind'] === 'private' ? 'selected' : '' ?>>Private</option>
         <option value="public" <?= $library['kind'] === 'public' ? 'selected' : '' ?>>Public</option>
       </select>
-      <span class="hint" style="display:block;margin-top:.4rem">
-        <strong>Private</strong> - access has to be granted to each person by name.<br>
-        <strong>Public</strong> - anybody signed in can find it on their own Library access page and
-        join it. Joining grants read access and nothing more.<br>
-        Either way, somebody invited directly can be given more - contributor, editor, curator,
-        up to administrator. Turning a public library private removes whoever joined on their own;
-        people invited by name are unaffected.
-      </span>
     </div>
     <?php endif; ?>
 
@@ -87,15 +79,11 @@ $grantable = $library['invitable_levels'] ?? ['viewer'];
                <?= !empty($library['photo_approval']) ? 'checked' : '' ?>>
         <span>Photographs uploaded here wait for approval</span>
       </label>
-      <span class="hint" style="display:block;margin-top:.3rem">
-        Off, a photograph appears the moment somebody uploads it. On, it is held until
-        somebody who curates this library says yes - it is not shown on the entry, is
-        not counted, and cannot become the cover meanwhile. Anybody who curates the
-        library is exempt from this: they are the ones who would be approving it.
-        <?php if (($library['pending_images'] ?? null) !== null && (int) $library['pending_images'] > 0): ?>
+      <?php if (($library['pending_images'] ?? null) !== null && (int) $library['pending_images'] > 0): ?>
+        <span class="hint" style="display:block;margin-top:.3rem">
           <strong><?= (int) $library['pending_images'] ?></strong> waiting now - see below.
-        <?php endif; ?>
-      </span>
+        </span>
+      <?php endif; ?>
     </div>
 
     <div class="formactions">
@@ -172,7 +160,10 @@ $found = $checks ?? [];
         <tr>
           <td>
             <strong><?= e((string) $c['label']) ?></strong>
-            <div class="hint"><?= e((string) $c['blurb']) ?></div>
+            <?php /* The blurb explained what each check is for - a paragraph per
+                     row, on a table somebody reads to see whether anything is
+                     wrong. `message` stays: that is what this check found here,
+                     which is the part that differs between libraries. */ ?>
             <?php if (($c['message'] ?? '') !== ''): ?>
               <div class="hint"><?= e((string) $c['message']) ?></div>
             <?php endif; ?>

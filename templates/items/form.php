@@ -294,7 +294,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
         <option value="<?= e($l['breadcrumb']) ?>">
       <?php endforeach; ?>
     </datalist>
-    <span class="hint">Blank clears it. Typed by hand or picked from the list - either way it has to match a real place exactly.</span>
   </div>
 
   <?php if (!$isNew): ?>
@@ -316,17 +315,23 @@ $isPeripheralRole = $hwRole === 'peripheral';
         // The same list as what was paid, for the same reason: a typed code
         // saves and then quietly does nothing.
         //
-        // Blank is a real answer here - an entry that has not been sold has no
-        // currency to name - so the list begins with nothing chosen rather than
-        // guessing at one.
+        // The instance's own money when nothing is set.
+        //
+        // "Not sold" was an option here, which asked the currency field a
+        // question the status field already answers - and left somebody who had
+        // typed a price with a sale in no currency at all. A sale recorded
+        // locally is in local money; that is the default, and it is changed when
+        // it is wrong rather than chosen every time.
         $soldCur = strtoupper((string) $v('sold_currency'));
+        if ($soldCur === '') {
+            $soldCur = instance_currency();
+        }
         $soldOptions = $currencies ?? [];
         if ($soldCur !== '' && !isset($soldOptions[$soldCur])) {
             $soldOptions = [$soldCur => $soldCur] + $soldOptions;
         }
         ?>
         <select name="sold_currency" style="width:11rem">
-          <option value="">Not sold</option>
           <?php foreach ($soldOptions as $code => $label): ?>
             <option value="<?= e((string) $code) ?>" <?= $soldCur === $code ? 'selected' : '' ?>>
               <?= e((string) $label) ?>
@@ -424,13 +429,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
           </option>
         <?php endforeach; ?>
       </select>
-      <span class="hint" style="display:block;margin-top:.3rem">
-        A real, catalogued model for this platform. Picking one fills in what the model
-        already states and holds those fields, since a copy of an <?= e($isPeripheralRole ? 'expansion card' : 'Amiga 2000') ?>
-        cannot differ from the model itself - choose "fill in myself" to edit them by hand.
-        Only models for the platform chosen above are shown; change the platform first if
-        the list looks empty.
-      </span>
     </div>
     <?php endif; ?>
 
@@ -521,7 +519,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
         <?php endforeach; ?>
       </div>
       <button type="button" class="btn btn--sm" id="spec-add">+ Add a row</button>
-      <span class="hint" style="display:block;margin-top:.3rem">Whatever this machine has - Processor, Memory, Chipset. A row with no label is dropped when you save.</span>
     </div>
   </fieldset>
   <?php endif; ?>
@@ -822,11 +819,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
         </option>
       <?php endforeach; ?>
     </select>
-    <span class="hint" style="display:block;margin-top:.3rem">
-      A shape this platform's releases generally come in - picking one fills in
-      "what it comes on" below. Only templates for the platform chosen above are shown;
-      change the platform first if the list looks empty.
-    </span>
   </div>
   <?php endif; ?>
 
@@ -843,7 +835,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
       <?php endforeach; ?>
     </div>
     <button type="button" class="btn btn--sm" id="media-add">+ Add a row</button>
-    <span class="hint" style="display:block;margin-top:.3rem">A row per medium - "6 x 3.5-inch disk" and "1 x CD-ROM" are two rows, not one.</span>
   </div>
   <?php endif; ?>
 
@@ -863,7 +854,6 @@ $isPeripheralRole = $hwRole === 'peripheral';
       <?php endforeach; ?>
     </div>
     <button type="button" class="btn btn--sm" id="item-spec-add">+ Add a row</button>
-    <span class="hint" style="display:block;margin-top:.3rem">Whatever this has - Genre, Director, Running time. A row with no label is dropped when you save.</span>
   </div>
   <?php endif; ?>
 
@@ -882,13 +872,11 @@ $isPeripheralRole = $hwRole === 'peripheral';
       <?php endforeach; ?>
     </div>
     <button type="button" class="btn btn--sm" id="link-add">+ Add a row</button>
-    <span class="hint" style="display:block;margin-top:.3rem">Where this release is documented elsewhere. Label is optional - left blank, the link's own address stands in.</span>
   </div>
 
   <div class="field" style="margin-bottom:.7rem">
     <label for="tags">Tags</label>
     <input id="tags" name="tags" value="<?= e(implode(', ', $item['tags'] ?? [])) ?>" placeholder="boxed, favourite, for sale">
-    <span class="hint">Comma-separated. A name that doesn't exist yet is created.</span>
   </div>
 
   <div class="field">

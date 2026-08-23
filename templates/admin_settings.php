@@ -308,9 +308,25 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
         <div class="field" style="margin-bottom:1.1rem">
           <label class="checkline">
             <input type="checkbox" name="smtp_enabled" value="1" <?= $on('smtp_enabled') ? 'checked' : '' ?>>
-            <span>Send email</span>
+            <span><?= e((string) ($mail['smtp_enabled']['label'] ?? 'Enable mail support')) ?></span>
           </label>
         </div>
+
+        <?php
+        // Everything below hangs off that switch.
+        //
+        // This section is laid out by hand rather than by the generic field
+        // loop, so `shown_when` in the schema does not reach it - the fields are
+        // written out here one at a time. One wrapper does the same job: an
+        // instance that sends no mail has no use for a relay host, a password
+        // and a from-address, and asking for them anyway is how a form teaches
+        // people to skip past it.
+        //
+        // Hidden rather than dropped, for the same reason as the generic loop:
+        // the values stay in the form and stay posted, so turning it off and on
+        // again does not lose what was typed.
+        ?>
+        <div data-shown-when="smtp_enabled"<?= $on('smtp_enabled') ? '' : ' style="display:none"' ?>>
 
         <div class="formgrid">
           <div class="field field--half">
@@ -402,6 +418,8 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
                    value="<?= e($mv('smtp_from_name')) ?>">
           </div>
         </div>
+
+        </div><?php /* the smtp_enabled wrapper */ ?>
 
         <?php
         // Anything the schema has that this layout does not name explicitly, so
@@ -509,8 +527,30 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
       <input type="hidden" name="_bool_fields" value="<?= e(implode(',', $boolFields)) ?>">
       <input type="hidden" name="_secret_fields" value="<?= e(implode(',', $secretFields)) ?>">
 
+      <?php
+      // Which switches are on, so the fields hanging off them can be hidden.
+      //
+      // A syslog host to fill in whether or not syslog is on, and SMTP
+      // credentials on an instance that sends no mail, are questions nobody will
+      // read the answer to - and a form that asks them teaches people to ignore
+      // it. `shown_when` on a field names the switch it belongs to.
+      $switchOn = [];
+      foreach ($s['fields'] as $f) {
+          if ($f['kind'] === 'bool') { $switchOn[$f['name']] = (bool) $f['value']; }
+      }
+      ?>
       <?php foreach ($s['fields'] as $f): ?>
-        <div class="field" style="margin-bottom:.7rem">
+        <?php
+        $gate = $f['shown_when'] ?? null;
+        // Hidden rather than dropped: the field keeps its place in the form and
+        // its value, so turning the switch back on does not lose what was typed.
+        // Dropping it would also stop it being posted, and a text field absent
+        // from a post is read as "leave it alone" - which is right, but only by
+        // accident.
+        $hidden = $gate !== null && empty($switchOn[$gate]);
+        ?>
+        <div class="field" data-shown-when="<?= e((string) $gate) ?>"
+             style="margin-bottom:.7rem<?= $hidden ? ';display:none' : '' ?>">
           <?php if ($f['kind'] === 'bool'): ?>
             <label class="checkline">
               <input type="checkbox" name="<?= e($f['name']) ?>" value="1" <?= $f['value'] ? 'checked' : '' ?>>
@@ -551,5 +591,44 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
   </section>
 <?php endforeach; ?>
 <?php endforeach; ?>
+
+<script>
+// Switches hide the fields that hang off them, without a save in between.
+//
+// The template hides them on the way out, which is enough for a page somebody
+// loads - but turning "Enable sending logs to syslog host" off and watching the
+// host, port and protocol sit there unchanged says the switch did nothing.
+//
+// Every gated field carries `data-shown-when` naming its switch, so this needs
+// no list of its own: adding a field to the schema with `shown_when` makes it
+// behave without touching this.
+(function () {
+    'use strict';
+    var gated = document.querySelectorAll('[data-shown-when]');
+    if (!gated.length) { return; }
+
+    function apply(name) {
+        var box = document.querySelector('input[type=checkbox][name="' + name + '"]');
+        if (!box) { return; }
+        for (var i = 0; i < gated.length; i++) {
+            if (gated[i].getAttribute('data-shown-when') === name) {
+                gated[i].style.display = box.checked ? '' : 'none';
+            }
+        }
+    }
+
+    var seen = {};
+    for (var i = 0; i < gated.length; i++) {
+        var name = gated[i].getAttribute('data-shown-when');
+        if (!name || seen[name]) { continue; }
+        seen[name] = true;
+        var box = document.querySelector('input[type=checkbox][name="' + name + '"]');
+        if (!box) { continue; }
+        box.addEventListener('change', (function (n) {
+            return function () { apply(n); };
+        }(name)));
+    }
+}());
+</script>
 
 <?php endif; ?>
