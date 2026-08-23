@@ -30,3 +30,4 @@
 - Profile, avatar and notification preferences
 - API tokens
 - Several instances, switched from the account menu
+- Session cookie marked HttpOnly, SameSite and Secure

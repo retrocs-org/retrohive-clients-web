@@ -37,6 +37,28 @@ if ($override !== false && $override !== '') {
 }
 define('BASE_PATH', $basePath === '/' ? '' : $basePath);
 
+// The session cookie, with the flags it has been missing.
+//
+// This was a bare `session_start()`: no HttpOnly, no SameSite, no Secure. The
+// cookie holds a signed-in session, and any script on the page could read it,
+// any cross-site form could send it, and a browser would put it on a plain-http
+// request. The engine has set all three since it had sessions at all - see
+// `open_session()` in its src/auth.php - and this client simply never did.
+//
+// `secure` follows the request: HTTPS directly, or X-Forwarded-Proto from the
+// proxy that terminated it. Unlike the engine there is no trusted-proxy list
+// here to check it against - this client holds no credentials and has no
+// configuration of its own - so the header is taken as given. Setting Secure on
+// a plain-http development instance would be worse: the browser drops the
+// cookie and nobody can sign in at all.
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => BASE_PATH === '' ? '/' : BASE_PATH,
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure'   => ($_SERVER['HTTPS'] ?? '') !== ''
+               || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
+]);
 session_start();
 
 require APP_ROOT . '/src/version.php';
