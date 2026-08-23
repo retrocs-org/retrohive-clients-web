@@ -46,3 +46,10 @@ make serve CORE_ENGINE_URL=https://your-instance/api/v1
 
 No database, no schema, no `config.local.php` — everything else needed is in `src/config.php`,
 read from environment variables. `make lint` is the whole test suite there is right now.
+
+## Support
+
+RetroHive is free software and stays that way. If it saves you an afternoon of
+spreadsheet work, it keeps the coffee going:
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R7P325M7NE)
