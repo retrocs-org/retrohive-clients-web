@@ -46,4 +46,10 @@
     </div>
   </form>
 </section>
+
+<section class="panel">
+  <h2>Push notifications</h2>
+  <p class="hint">Receive RetroHive notifications in your browser, even when the tab is closed.</p>
+  <div data-push-settings></div>
+</section>
 <?php endif; ?>
