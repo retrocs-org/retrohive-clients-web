@@ -15,9 +15,8 @@
  * the accent are the three colours the difference is actually visible in, and a
  * list of words asks somebody to remember what Macchiato was like.
  *
- * Kept in a cookie, so it applies to the sign-in page too and belongs to this
- * browser rather than the account - the same person may want a different flavour
- * on the machine in the workshop.
+ * Saved to the server so every device shows the same thing, and to a cookie so
+ * the sign-in page can use it before you have signed in.
  */
 $flavours = [
     'mocha'     => ['family' => 'Catppuccin', 'label' => 'Mocha',     'note' => 'Darkest',
@@ -105,8 +104,7 @@ foreach ($flavours as $slug => $f) {
     <?php endforeach; ?>
     <p class="hint" style="margin-top:.8rem">
       Every one of these is somebody else's published scheme, used as published.
-      Kept in this browser rather than on your account, so a different machine can
-      look different. The phone apps have the same thirteen.
+      Synced to your account so every device shows the same thing.
     </p>
   </form>
 </section>
