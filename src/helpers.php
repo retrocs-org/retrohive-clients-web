@@ -121,8 +121,7 @@ function flavour_set(string $slug): void
         // Secure only when the request was, or a cookie set over plain http on
         // a development instance is refused and the choice silently does not
         // stick. Behind a proxy the header is what says so.
-        'secure'   => ($_SERVER['HTTPS'] ?? '') !== ''
-                   || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
+        'secure'   => function_exists('web_request_is_https') ? web_request_is_https() : false,
         // Readable by script, deliberately - it decides how a page looks and
         // carries nothing about who is looking at it.
         'httponly' => false,

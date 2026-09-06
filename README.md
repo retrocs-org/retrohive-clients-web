@@ -47,6 +47,10 @@ make serve CORE_ENGINE_URL=https://your-instance/api/v1
 No database, no schema, no `config.local.php` — everything else needed is in `src/config.php`,
 read from environment variables. `make lint` is the whole test suite there is right now.
 
+When TLS is terminated by a reverse proxy, set `RETROHIVE_TRUSTED_PROXIES` to the proxy IP
+or CIDR (comma-separated for more than one). Forwarded HTTPS headers are ignored from any
+other peer so an untrusted client cannot influence session-cookie security.
+
 ## Support
 
 RetroHive is free software and stays that way. If it saves you an afternoon of

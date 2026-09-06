@@ -82,11 +82,17 @@ final class CoreEngineClient
             CURLOPT_POSTFIELDS     => $fields + [$field => new \CURLFile($tmpPath, null, $filename)],
             CURLOPT_HTTPHEADER     => $this->headers(false),
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => 30,
         ]);
         $body = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
         curl_close($ch);
-        return [json_decode((string) $body, true) ?? [], $status];
+        if ($body === false) {
+            throw new CoreEngineUnreachable($error);
+        }
+        return [json_decode($body, true) ?? [], $status];
     }
 
     private function request(string $method, string $path, array $query = [], ?array $body = null): array
