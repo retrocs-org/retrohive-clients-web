@@ -125,26 +125,14 @@ function profile_save(): void
 /**
  * Which flavour this browser wears.
  *
- * The choice is saved both as a cookie (so it applies to the sign-in page too)
- * and to the core engine (so every device picks it up on its next sync). If the
- * server has a saved preference, it overrides the cookie.
+ * No API call: the choice is a cookie, so this page needs nothing from the
+ * engine and works on the sign-in screen's own terms - which is the reason it is
+ * a cookie rather than a stored preference.
  */
 function appearance_show(): void
 {
     require_login();
-    $client = CoreEngineClient::forSession();
-    $serverFlavour = null;
-    try {
-        [$prefs] = $client->get('/profile/prefs');
-        if (isset($prefs['data']['theme.flavour'])) {
-            $serverFlavour = $prefs['data']['theme.flavour'];
-        }
-    } catch (\Throwable $e) {
-        // The cookie is still valid - no need to block the page on this.
-    }
-    // Server wins over the cookie.
-    $current = $serverFlavour !== null && $serverFlavour !== '' ? $serverFlavour : flavour();
-    render('appearance', ['pageTitle' => 'Appearance', 'current' => $current]);
+    render('appearance', ['pageTitle' => 'Appearance', 'current' => flavour()]);
 }
 
 function appearance_save(): void
@@ -155,15 +143,6 @@ function appearance_save(): void
     // one is by hand, and the page it would complain on is a page about how
     // things look.
     flavour_set((string) ($_POST['flavour'] ?? ''));
-    // Persist the choice to the core engine so every device picks it up
-    // on its next sync. A silent failure is fine - the cookie is still
-    // there and the next sync will catch up.
-    $client = CoreEngineClient::forSession();
-    try {
-        $client->patch('/profile/prefs', ['theme.flavour' => (string) ($_POST['flavour'] ?? '')]);
-    } catch (\Throwable $e) {
-        // Not worth a flash message - the local cookie is still correct.
-    }
     flash('ok', 'Appearance saved.');
     redirect('/appearance');
 }

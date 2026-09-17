@@ -429,8 +429,5 @@ if ($unreadNow > 0 && empty($_SESSION['unread_announced'])) {
 <?php endif; ?>
 
 <script src="<?= e(asset_url('/assets/js/app.js')) ?>" defer></script>
-<?php if (current_user() !== null): ?>
-<script src="<?= e(asset_url('/assets/js/push.js')) ?>" defer></script>
-<?php endif; ?>
 </body>
 </html>

@@ -37,49 +37,6 @@ if ($override !== false && $override !== '') {
 }
 define('BASE_PATH', $basePath === '/' ? '' : $basePath);
 
-/** Does an IP match one configured trusted-proxy address/CIDR? */
-function web_ip_in_range(string $ip, string $range): bool
-{
-    $range = trim($range);
-    if ($range === '') return false;
-    if (!str_contains($range, '/')) {
-        return @inet_pton($ip) !== false && @inet_pton($ip) === @inet_pton($range);
-    }
-    [$subnet, $bitsText] = explode('/', $range, 2);
-    $ipBin = @inet_pton($ip);
-    $netBin = @inet_pton($subnet);
-    if ($ipBin === false || $netBin === false || strlen($ipBin) !== strlen($netBin)) return false;
-    $bits = (int) $bitsText;
-    $maxBits = strlen($ipBin) * 8;
-    if ($bits < 0 || $bits > $maxBits) return false;
-    $bytes = intdiv($bits, 8);
-    $rem = $bits % 8;
-    if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($netBin, 0, $bytes)) return false;
-    if ($rem === 0) return true;
-    $mask = chr((0xff << (8 - $rem)) & 0xff);
-    return (($ipBin[$bytes] & $mask) === ($netBin[$bytes] & $mask));
-}
-
-function web_from_trusted_proxy(): bool
-{
-    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-    $raw = trim((string) getenv('RETROHIVE_TRUSTED_PROXIES'));
-    if ($remote === '' || $raw === '') return false;
-    foreach (preg_split('/[\s,]+/', $raw) ?: [] as $range) {
-        if (web_ip_in_range($remote, $range)) return true;
-    }
-    return false;
-}
-
-function web_request_is_https(): bool
-{
-    $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
-    if ($https !== '' && $https !== 'off') return true;
-    if (!web_from_trusted_proxy()) return false;
-    $proto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
-    return $proto === 'https';
-}
-
 // The session cookie, with the flags it has been missing.
 //
 // This was a bare `session_start()`: no HttpOnly, no SameSite, no Secure. The
@@ -99,7 +56,8 @@ session_set_cookie_params([
     'path'     => BASE_PATH === '' ? '/' : BASE_PATH,
     'httponly' => true,
     'samesite' => 'Lax',
-    'secure'   => web_request_is_https(),
+    'secure'   => ($_SERVER['HTTPS'] ?? '') !== ''
+               || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
 ]);
 session_start();
 
