@@ -246,3 +246,39 @@ function hardware_models_update_action(int $id): void
     flash('ok', 'Saved.');
     redirect('/hardware-models?role=' . urlencode($role));
 }
+
+function hardware_models_parts(int $id): void
+{
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $client = CoreEngineClient::forSession();
+    [$body, $status] = $client->get('/hardware-models/' . $id . '/compatible-parts', ['page' => $page]);
+    if ($status === 404) {
+        not_found('No readable machine model with that id.');
+    }
+    if ($status !== 200) {
+        flash('error', $body['error']['message'] ?? 'Could not load compatible parts.');
+        redirect('/hardware-models');
+    }
+    render('hardware_models/parts', [
+        'pageTitle' => 'Spare-parts finder', 'parts' => $body['data'], 'meta' => $body['meta'],
+    ]);
+}
+
+function hardware_models_part_evidence(int $modelId, int $itemId): void
+{
+    csrf_verify();
+    $note = trim((string) ($_POST['note'] ?? ''));
+    $reference = trim((string) ($_POST['reference_url'] ?? ''));
+    $client = CoreEngineClient::forSession();
+    [$body, $status] = $client->put('/hardware-models/' . $modelId . '/compatible-parts/' . $itemId . '/evidence', [
+        'kind' => (string) ($_POST['kind'] ?? ''),
+        'note' => ($_POST['action'] ?? '') === 'clear' ? null : $note,
+        'reference_url' => $reference === '' ? null : $reference,
+    ]);
+    if ($status === 204) {
+        flash('ok', 'Compatibility evidence updated.');
+    } else {
+        flash('error', $body['error']['message'] ?? 'Could not save compatibility evidence.');
+    }
+    redirect('/hardware-models/' . $modelId . '/parts', ['page' => max(1, (int) ($_POST['page'] ?? 1))]);
+}

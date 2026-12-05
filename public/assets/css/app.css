@@ -2258,3 +2258,49 @@ input.is-fromodel:focus { outline-color: var(--line); }
    asked anything. */
 tr.is-off > td { opacity: .55; }
 tr.is-off > td a { color: var(--dim); }
+
+/* Release notes on Settings > Software updates: the changelog section, as published. */
+.release-notes {
+  white-space: pre-wrap;
+  max-height: 18rem;
+  overflow: auto;
+  background: var(--crust);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: .75rem .9rem;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.draft-list {
+    list-style: none;
+    padding: 0;
+}
+
+.draft-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-block: .5rem;
+}
+
+.draft-list img {
+    object-fit: cover;
+    border-radius: .25rem;
+}
+
+
+.copy-comparison {
+    overflow-x: auto;
+}
+
+.copy-comparison th,
+.copy-comparison td {
+    min-width: 8rem;
+    vertical-align: top;
+}
+
+.copy-comparison img {
+    object-fit: cover;
+}

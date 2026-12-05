@@ -51,9 +51,11 @@ $kindOptions = $domain === 'video'
 // to answer it - and on a narrow screen a four-word label wraps to three lines
 // above a control two words wide.
 $kindLabel = ['video' => 'Video type', 'software' => 'Software type'][$domain ?? ''] ?? 'Type';
-$conditionOptions = ['unknown' => 'Not graded', 'mint' => 'Mint', 'near_mint' => 'Near mint',
-    'very_good' => 'Very good', 'good' => 'Good', 'fair' => 'Fair', 'poor' => 'Poor'];
+$conditionOptions = BULK_CONDITIONS;
 $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On order', 'sold' => 'Sold'];
+$collectionQuery = $active + array_filter(['domain' => $domain, 'view' => $view]);
+$libraryQuery = ['library' => $library['slug']];
+$hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empty($row['can_edit']), $rows), true);
 ?>
 
 <div class="pagehead">
@@ -62,6 +64,8 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
     <h1><?= e($heading) ?></h1>
   </div>
   <div class="pagehead__actions">
+    <a class="btn btn--sm" href="<?= e(url('/items/health', $libraryQuery)) ?>">Library health</a>
+    <a class="btn btn--sm" href="<?= e(url('/items/bulk/jobs')) ?>">Bulk edit history</a>
     <div style="display:flex;gap:.4rem;align-items:center">
       <a class="btn btn--sm <?= $view === 'table' ? '' : 'btn--accent' ?>" href="<?= e($viewUrl('cards')) ?>" aria-pressed="<?= $view === 'table' ? 'false' : 'true' ?>">Cards</a>
       <a class="btn btn--sm <?= $view === 'table' ? 'btn--accent' : '' ?>" href="<?= e($viewUrl('table')) ?>" aria-pressed="<?= $view === 'table' ? 'true' : 'false' ?>">Table</a>
@@ -94,6 +98,9 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
     // is before it can show the right fields. The sections each offer their own
     // "Add a game", "Add a machine", which arrive knowing the answer.
     ?>
+    <?php if ((ACCESS_RANK[$library['access'] ?? 'none'] ?? 0) >= ACCESS_RANK['contributor']): ?>
+      <a class="btn btn--sm" href="<?= e(url('/items/quick-add', $libraryQuery)) ?>">Quick add</a>
+    <?php endif; ?>
     <?php if ($addLinks !== null): ?>
       <?php foreach ($addLinks as $role => $label): ?>
         <a class="btn btn--accent btn--sm" href="<?= e(url('/items/new', ['role' => $role] + $addQuery)) ?>"><?= e($label) ?></a>
@@ -102,7 +109,65 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
   </div>
 </div>
 
+<?php $pinnedFilters = array_filter($savedFilters, static fn(array $filter): bool => !empty($filter['pinned'])); ?>
+<?php if ($pinnedFilters !== []): ?>
+  <nav class="formactions" aria-label="Pinned filters">
+    <?php foreach ($pinnedFilters as $filter): ?>
+      <a class="btn btn--sm" href="<?= e(url('/items', item_filter_values($filter['query']) + $libraryQuery)) ?>">
+        <?= e($filter['name']) ?>
+      </a>
+    <?php endforeach; ?>
+  </nav>
+<?php endif; ?>
+<details class="panel">
+  <summary>Saved filters<?= $savedFilters === [] ? '' : ' (' . count($savedFilters) . ')' ?></summary>
+  <?php foreach ($savedFilters as $key => $filter): ?>
+    <?php $filterUrl = url('/items', item_filter_values($filter['query']) + $libraryQuery + ['shared_filter' => '1']); ?>
+    <form method="post" class="formactions" action="<?= e(url('/items/filters', $libraryQuery)) ?>">
+      <?= csrf_field() ?>
+      <input type="hidden" name="filter" value="<?= e($key) ?>">
+      <?php foreach ($collectionQuery as $name => $value): ?>
+        <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
+      <?php endforeach; ?>
+      <a href="<?= e($filterUrl) ?>"><?= e($filter['name']) ?></a>
+      <label>
+        <span class="sr-only">New name for <?= e($filter['name']) ?></span>
+        <input name="name" maxlength="60" required value="<?= e($filter['name']) ?>">
+      </label>
+      <button class="btn btn--sm" type="submit">Rename</button>
+      <button class="btn btn--sm" type="submit" name="toggle_pin" value="1" formnovalidate>
+        <?= empty($filter['pinned']) ? 'Pin' : 'Unpin' ?>
+      </button>
+      <button class="btn btn--sm" type="button" data-copy-filter="<?= e($filterUrl) ?>">Copy link</button>
+      <button class="btn btn--sm" type="submit" formaction="<?= e(url('/items/filters/delete', $libraryQuery)) ?>"
+        formnovalidate aria-label="Remove <?= e($filter['name']) ?>">Remove</button>
+    </form>
+  <?php endforeach; ?>
+  <form method="post" class="formactions" action="<?= e(url('/items/filters', $libraryQuery)) ?>">
+    <?= csrf_field() ?>
+    <?php foreach ($collectionQuery as $name => $value): ?>
+      <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
+    <?php endforeach; ?>
+    <label for="saved-filter-name">Filter name</label>
+    <input id="saved-filter-name" name="name" maxlength="60" required>
+    <button class="btn btn--sm" type="submit">Save current filters</button>
+  </form>
+</details>
+
+<nav class="formactions" aria-label="Collection cleanup views">
+  <?php foreach (COLLECTION_CLEANUP_VIEWS as [$label, $criteria]): ?>
+    <a class="btn btn--sm" href="<?= e(url('/items', $criteria + $libraryQuery + array_filter(['domain' => $domain]))) ?>"
+      <?= array_intersect_assoc($criteria, $active) === $criteria ? 'aria-current="true"' : '' ?>><?= e($label) ?></a>
+  <?php endforeach; ?>
+</nav>
+
 <form class="filters" method="get" action="<?= e(url('/items')) ?>" data-autofilter>
+  <input type="hidden" name="library" value="<?= e($library['slug']) ?>">
+  <?php foreach (['duplicate_barcode', 'missing_parts'] as $cleanupKey): ?>
+    <?php if (($active[$cleanupKey] ?? '') === '1'): ?>
+      <input type="hidden" name="<?= e($cleanupKey) ?>" value="1">
+    <?php endif; ?>
+  <?php endforeach; ?>
   <?php if ($domain !== null): ?><input type="hidden" name="domain" value="<?= e($domain) ?>"><?php endif; ?>
   <div class="filters__grid filters__grid--row">
     <div class="field">
@@ -264,6 +329,20 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
   </div>
 </form>
 
+<?php if ($rows !== [] && (ACCESS_RANK[$library['access'] ?? 'none'] ?? 0) >= ACCESS_RANK['contributor']): ?>
+<form id="bulk-edit" class="formactions" method="post" action="<?= e(url('/items/bulk/review', $libraryQuery)) ?>">
+  <?= csrf_field() ?>
+  <?php foreach ($collectionQuery as $name => $value): ?>
+    <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
+  <?php endforeach; ?>
+  <?php if ($hasEditableRows): ?><button type="submit" class="btn btn--sm">Review bulk edit</button><?php endif; ?>
+  <button type="submit" class="btn btn--sm" formaction="<?= e(url('/items/bulk/jobs', $libraryQuery)) ?>">
+    Review all matching entries
+  </button>
+  <span class="hint">Select entries on this page or review every editable match.</span>
+</form>
+<?php endif; ?>
+
 <?php if (!$rows): ?>
   <?php
   // An empty wishlist is good news; an empty shelf is a gap. Told apart, because
@@ -287,7 +366,20 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
 <?php elseif ($view === 'cards'): ?>
 
 <div class="grid">
-  <?php foreach ($rows as $it) partial('item_card', ['it' => $it]); ?>
+  <?php foreach ($rows as $it): ?>
+    <div>
+      <?php if (!empty($it['can_edit'])): ?>
+        <label class="checkline">
+          <input type="checkbox" name="item_ids[]" value="<?= (int) $it['id'] ?>" form="bulk-edit"
+            aria-label="Select <?= e($it['title']) ?>"> Select
+        </label>
+      <?php endif; ?>
+      <?php partial('item_card', ['it' => $it]); ?>
+      <?php if (($active['duplicate_barcode'] ?? '') === '1' && !empty($it['can_edit'])): ?>
+        <a class="btn btn--sm" href="<?= e(url('/items/' . (int) $it['id'] . '/copy-links')) ?>">Link copies</a>
+      <?php endif; ?>
+    </div>
+  <?php endforeach; ?>
 </div>
 
 <?php else: ?>
@@ -318,6 +410,10 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
       <?php foreach ($rows as $r): ?>
       <tr>
         <td style="width:3rem">
+          <?php if (!empty($r['can_edit'])): ?>
+            <input type="checkbox" name="item_ids[]" value="<?= (int) $r['id'] ?>" form="bulk-edit"
+              aria-label="Select <?= e($r['title']) ?>">
+          <?php endif; ?>
           <?php if (!empty($r['cover']['thumb'])): ?>
             <img src="<?= e($r['cover']['thumb']) ?>" alt="" style="width:2.4rem;height:2.4rem;object-fit:cover;border-radius:4px">
           <?php endif; ?>
@@ -351,6 +447,9 @@ $statusOptions = ['owned' => 'Owned', 'wishlist' => 'Wanted', 'ordered' => 'On o
           ?>
           <?php if (!empty($r['can_edit'])): ?>
             <a class="btn btn--sm" href="<?= e(url('/items/' . (int) $r['id'] . '/edit')) ?>">Edit</a>
+            <?php if (($active['duplicate_barcode'] ?? '') === '1'): ?>
+              <a class="btn btn--sm" href="<?= e(url('/items/' . (int) $r['id'] . '/copy-links')) ?>">Link copies</a>
+            <?php endif; ?>
           <?php endif; ?>
         </td>
       </tr>

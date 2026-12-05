@@ -10,6 +10,7 @@
 $groups = [
     'Global' => [
         'locations' => ['Locations', '/locations'],
+        'maintenance_reminders' => ['Maintenance reminders', '/maintenance-reminders'],
         'companies' => ['Companies', '/companies'],
         'people'      => ['People', '/people'],
         'platforms' => ['Platforms', '/platforms'],

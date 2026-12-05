@@ -3020,3 +3020,240 @@
     if (ev.key === 'ArrowRight') { step(1); }
   });
 })();
+
+document.querySelectorAll('[data-copy-filter]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    const link = new URL(button.dataset.copyFilter, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(link);
+      button.textContent = 'Copied';
+    } catch {
+      window.prompt('Copy this filter link', link);
+    }
+  });
+});
+
+function openCaptureStorage() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('retrohive-captures', 2);
+    request.onupgradeneeded = () => {
+      const queued = request.result.createObjectStore('queued', { keyPath: ['scope', 'key'] });
+      queued.createIndex('by-scope', 'scope');
+      if (request.result.objectStoreNames.contains('pending')) {
+        const previous = request.transaction.objectStore('pending').openCursor();
+        previous.onsuccess = () => {
+          const cursor = previous.result;
+          if (!cursor) return;
+          queued.add({ ...cursor.value, scope: cursor.key, added: Date.now() });
+          cursor.delete();
+          cursor.continue();
+        };
+      }
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Close other Capture queue tabs and reopen this page.'));
+  });
+}
+
+function captureKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+async function setupCaptureRetry(form) {
+  const photo = form.querySelector('input[type="file"]');
+  const status = form.querySelector('[data-capture-status]');
+  const queue = document.querySelector('[data-local-captures]');
+  const list = queue.querySelector('ul');
+  const { captureUser, captureLibrary, captureEndpoint } = form.dataset;
+  const scope = captureUser + ':' + captureLibrary;
+  const uploaded = new Map();
+  const previews = new Map();
+  let database;
+  let saving = false;
+  let sending = null;
+
+  function message(text) {
+    status.hidden = false;
+    status.textContent = text;
+  }
+
+  function storage(mode, operation) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('queued', mode);
+      const request = operation(transaction.objectStore('queued'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
+  const pendingCaptures = () => storage('readonly', (store) => store.index('by-scope').getAll(scope));
+
+  function renderEntry(capture, text, canRetry) {
+    const entry = document.createElement('li');
+    if (canRetry) {
+      if (!previews.has(capture.key)) previews.set(capture.key, URL.createObjectURL(capture.photo));
+      const thumbnail = document.createElement('img');
+      thumbnail.src = previews.get(capture.key);
+      thumbnail.alt = '';
+      thumbnail.width = 56;
+      thumbnail.height = 56;
+      entry.append(thumbnail);
+    }
+    const label = document.createElement('span');
+    label.textContent = capture.name + ' · ' + text;
+    entry.append(label);
+    if (canRetry) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn--sm';
+      retry.textContent = 'Retry';
+      retry.setAttribute('aria-label', 'Retry ' + capture.name);
+      retry.disabled = Boolean(sending);
+      retry.onclick = () => sendPending(capture.key);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn--sm';
+      remove.textContent = 'Remove local photo';
+      remove.setAttribute('aria-label', 'Remove local photo ' + capture.name);
+      remove.disabled = Boolean(sending);
+      remove.onclick = async () => {
+        if (sending) return;
+        try {
+          await storage('readwrite', (store) => store.delete([scope, capture.key]));
+          await render();
+          message('Local photo removed.');
+        } catch {
+          message('Could not remove the local photo. Try again.');
+        }
+      };
+      entry.append(retry, remove);
+    } else if (capture.draft_url) {
+      const link = document.createElement('a');
+      link.href = capture.draft_url;
+      link.textContent = 'Open draft';
+      entry.append(link);
+    }
+    return entry;
+  }
+
+  async function render() {
+    const pending = await pendingCaptures();
+    pending.sort((a, b) => a.added - b.added);
+    const pendingKeys = new Set(pending.map((capture) => capture.key));
+    for (const [key, preview] of previews) {
+      if (pendingKeys.has(key)) continue;
+      URL.revokeObjectURL(preview);
+      previews.delete(key);
+    }
+    list.replaceChildren(
+      ...pending.map((capture) => renderEntry(capture, capture.key === sending
+        ? 'Uploading…' : (capture.error || 'Waiting to upload'), true)),
+      ...Array.from(uploaded.values(), (capture) => renderEntry(capture, 'Uploaded', false))
+    );
+    queue.hidden = pending.length === 0 && uploaded.size === 0;
+  }
+
+  async function sendPending(key) {
+    if (sending) return;
+    sending = key;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    try {
+      const capture = await storage('readonly', (store) => store.get([scope, key]));
+      if (!capture) return;
+      await render();
+      const body = new FormData();
+      body.append('_csrf', form.elements._csrf.value);
+      body.append('capture_key', capture.key);
+      body.append('capture_user', captureUser);
+      body.append('capture_library', captureLibrary);
+      body.append('photo', capture.photo, capture.name);
+      try {
+        const response = await fetch(captureEndpoint, { method: 'POST', body, redirect: 'error', signal: controller.signal });
+        const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : {};
+        if (response.status !== 201 || !result.draft_id) {
+          throw new Error(result.message || 'The server did not confirm the upload.');
+        }
+        await storage('readwrite', (store) => store.delete([scope, key]));
+        uploaded.set(key, { name: capture.name, draft_url: result.draft_url });
+        message('Photo uploaded.');
+      } catch (error) {
+        const detail = error.name === 'AbortError' ? 'Upload timed out.' : error.message;
+        // A second tab may have already uploaded or removed this capture.
+        await storage('readwrite', (store) => {
+          const current = store.get([scope, key]);
+          current.onsuccess = () => {
+            if (current.result) store.put({ ...current.result, error: detail || 'Upload failed' });
+          };
+          return current;
+        });
+        message('Unconfirmed photos stay on this device. Retry the upload when ready.');
+      }
+    } catch {
+      message('The local queue could not be updated. Reopen this page to try again.');
+    } finally {
+      clearTimeout(timeout);
+      sending = null;
+      await render().catch(() => message('The local queue could not be read.'));
+    }
+  }
+
+  try {
+    database = await openCaptureStorage();
+    await render();
+  } catch {
+    message('This browser cannot keep a local retry copy. Use the save button to upload directly.');
+    return;
+  }
+
+  photo.addEventListener('change', () => {
+    if (photo.files.length === 1) form.requestSubmit();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (saving || photo.files.length !== 1) return;
+    const file = photo.files[0];
+    if (file.size > 2 * 1024 * 1024) {
+      message('Choose a photo no larger than 2 MB.');
+      return;
+    }
+    saving = true;
+    try {
+      const capture = { scope, key: captureKey(), name: file.name, photo: file, added: Date.now() };
+      // Check the limit in the same transaction so simultaneous tabs cannot exceed it.
+      let queued = false;
+      await storage('readwrite', (store) => {
+        const count = store.index('by-scope').count(scope);
+        count.onsuccess = () => {
+          if (count.result < 25) {
+            store.add(capture);
+            queued = true;
+          }
+        };
+        return count;
+      });
+      if (!queued) {
+        message('The local queue is full. Upload or remove a photo before adding another.');
+        return;
+      }
+      photo.value = '';
+      await render();
+      if (navigator.onLine && !sending) void sendPending(capture.key);
+      else message('Photo saved on this device. You can keep taking photos.');
+    } catch {
+      message('Could not keep a local copy. The photo has not been uploaded.');
+    } finally {
+      saving = false;
+    }
+  });
+}
+
+document.querySelectorAll('form[data-capture-queue]').forEach(setupCaptureRetry);

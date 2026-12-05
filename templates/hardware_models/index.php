@@ -39,6 +39,7 @@
         <th>Platform</th>
         <th>Maker</th>
         <th>Year</th>
+        <?php if ($role === 'machine'): ?><th>Parts</th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
@@ -48,6 +49,9 @@
         <td><?= e($r['platform']['name'] ?? '—') ?></td>
         <td><?= e($r['vendor']['name'] ?? '—') ?></td>
         <td class="mono"><?= $r['year_from'] ? (int) $r['year_from'] : '—' ?></td>
+        <?php if ($role === 'machine'): ?>
+          <td><a href="<?= e(url('/hardware-models/' . (int) $r['id'] . '/parts')) ?>">Find compatible parts</a></td>
+        <?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

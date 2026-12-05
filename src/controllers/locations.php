@@ -146,3 +146,86 @@ function locations_save(): void
     flash('ok', $id === null ? $name . ' added.' : 'Saved.');
     redirect('/locations');
 }
+
+function locations_inventory(): void
+{
+    $library = working_library();
+    if ($library === null) {
+        not_found('Choose a library first.');
+    }
+    $libraryId = (int) $library['id'];
+    $client = CoreEngineClient::forSession();
+    $path = '/locations/inventory';
+    $listPath = '/libraries/' . $libraryId . '/inventories';
+    $id = (int) ($_GET['inventory'] ?? $_SESSION['shelf_inventory_id'][$libraryId] ?? 0);
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_verify();
+        $action = $_POST['action'] ?? '';
+        if ($action === 'start') {
+            [$body, $status] = $client->post($listPath, ['location_id' => (int) ($_POST['location_id'] ?? 0)]);
+            if ($status === 201) {
+                $_SESSION['shelf_inventory_id'][$libraryId] = (int) $body['data']['id'];
+            } else {
+                flash('error', $body['error']['message'] ?? 'Could not start the inventory.');
+            }
+            redirect($path);
+        }
+        $id = (int) ($_POST['inventory_id'] ?? $id);
+        if ($id > 0) {
+            [$body, $status] = $client->post('/inventories/' . $id, [
+                'action' => $action, 'item_id' => (int) ($_POST['item_id'] ?? 0),
+            ]);
+            if ($status !== 204) {
+                flash('error', $body['error']['message'] ?? 'Could not update the inventory.');
+            } elseif ($action === 'finish') {
+                unset($_SESSION['shelf_inventory_id'][$libraryId]);
+                flash('ok', 'Inventory saved to library history.');
+            }
+        }
+        redirect($path);
+    }
+
+    $inventory = null;
+    if ($id > 0) {
+        [$body, $status] = $client->get('/inventories/' . $id);
+        if ($status === 200 && (int) $body['data']['library_id'] === $libraryId) {
+            $inventory = $body['data'];
+            $_SESSION['shelf_inventory_id'][$libraryId] = $id;
+        } else {
+            unset($_SESSION['shelf_inventory_id'][$libraryId]);
+            flash('error', 'Could not open that inventory in this library.');
+        }
+    }
+
+    $locations = $saved = $matches = [];
+    $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+    $mode = ($_GET['mode'] ?? '') === 'title' ? 'title' : 'barcode';
+    if ($inventory === null) {
+        [$places, $placesStatus] = $client->get('/locations', ['library_id' => $libraryId]);
+        [$history, $historyStatus] = $client->get($listPath);
+        if ($placesStatus !== 200 || $historyStatus !== 200) {
+            flash('error', $history['error']['message'] ?? $places['error']['message'] ?? 'Could not load inventory history.');
+        }
+        $locations = $places['data'] ?? [];
+        $saved = $history['data'] ?? [];
+    } elseif ($inventory['can_edit'] && $search !== '') {
+        [$body, $status] = $client->get('/items', [
+            'library_id' => $libraryId, 'status' => 'owned', 'per_page' => 30,
+            ($mode === 'barcode' ? 'barcode' : 'q') => $search,
+        ]);
+        if ($status !== 200) {
+            flash('error', $body['error']['message'] ?? 'Could not find matching items.');
+        } else {
+            $matches = $body['data'] ?? [];
+            if (!empty($body['meta']['has_more'])) {
+                flash('error', 'There are more matches. Narrow your search to choose a copy.');
+            }
+        }
+    }
+    render('locations/inventory', [
+        'pageTitle' => 'Shelf inventory', 'locations' => $locations, 'inventory' => $inventory,
+        'saved' => $saved, 'canStart' => is_admin() || (ACCESS_RANK[$library['access'] ?? 'none'] ?? 0) >= ACCESS_RANK['contributor'],
+        'search' => $search, 'matches' => $matches, 'mode' => $mode,
+    ]);
+}

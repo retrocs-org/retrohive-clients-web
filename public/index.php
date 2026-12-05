@@ -17,6 +17,17 @@ declare(strict_types=1);
  * of them would take.
  */
 
+// Let the development server serve existing public assets directly.
+if (PHP_SAPI === 'cli-server') {
+    $requestPath = rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+    $assetsDir = __DIR__ . '/assets';
+    $file = str_starts_with($requestPath, '/assets/') && !str_contains($requestPath, chr(0))
+        ? realpath(__DIR__ . $requestPath) : false;
+    if ($file !== false && str_starts_with($file, $assetsDir . DIRECTORY_SEPARATOR) && is_file($file)) {
+        return false;
+    }
+}
+
 define('APP_ROOT', dirname(__DIR__));
 
 /**
@@ -76,6 +87,9 @@ require APP_ROOT . '/src/controllers/manage.php';
 require APP_ROOT . '/src/controllers/people.php';
 require APP_ROOT . '/src/controllers/credit_roles.php';
 require APP_ROOT . '/src/controllers/items.php';
+require APP_ROOT . '/src/controllers/item_workflows.php';
+require APP_ROOT . '/src/controllers/collection_health.php';
+require APP_ROOT . '/src/controllers/bulk_jobs.php';
 require APP_ROOT . '/src/controllers/profile_libraries.php';
 require APP_ROOT . '/src/controllers/metadata_lookup.php';
 require APP_ROOT . '/src/controllers/environments.php';
@@ -166,6 +180,8 @@ $routes = [
     ['POST', '#^/titles/(\d+)/credits$#',
                                          function ($id) { require_login(); titles_credits_save((int) $id); }],
 
+    ['GET',  '#^/locations/inventory$#', function () { require_login(); locations_inventory(); }],
+    ['POST', '#^/locations/inventory$#', function () { require_login(); locations_inventory(); }],
     ['GET',  '#^/locations$#',          function () { require_login(); locations_index(); }],
     ['POST', '#^/locations$#',          function () { require_login(); locations_save(); }],
 
@@ -201,6 +217,26 @@ $routes = [
     ['GET',  '#^/items$#',              function () { require_login(); items_index(); }],
     ['POST', '#^/items$#',              function () { require_login(); items_store(); }],
     ['GET',  '#^/items/new$#',          function () { require_login(); items_new(); }],
+    ['GET',  '#^/titles/(\d+)/copies$#', function ($id) { require_login(); titles_compare_copies((int) $id); }],
+    ['GET',  '#^/items/(\d+)/copy-unlink$#', function ($id) { require_login(); items_unlink_copy_review((int) $id); }],
+    ['POST', '#^/items/(\d+)/copy-unlink$#', function ($id) { require_login(); items_unlink_copy_apply((int) $id); }],
+    ['GET',  '#^/items/health/next$#', function () { require_login(); items_cleanup_next(); }],
+    ['GET',  '#^/items/health$#', function () { require_login(); items_library_health(); }],
+    ['GET',  '#^/items/(\d+)/copy-links$#', function ($id) { require_login(); items_link_copies_review((int) $id); }],
+    ['POST', '#^/items/(\d+)/copy-links$#', function ($id) { require_login(); items_link_copies_apply((int) $id); }],
+    ['GET',  '#^/items/quick-add$#',    function () { require_login(); items_quick_add(); }],
+    ['GET',  '#^/items/quick-add/thumbnail/(\d+)$#', function ($id) { require_login(); quick_add_thumbnail((int) $id); }],
+    ['POST', '#^/items/quick-add/capture$#', function () { require_login(); quick_add_capture_json(); }],
+    ['POST', '#^/items/quick-add$#',    function () { require_login(); items_quick_store(); }],
+    ['POST', '#^/items/filters$#',      function () { require_login(); item_filter_save(); }],
+    ['POST', '#^/items/filters/delete$#', function () { require_login(); item_filter_delete(); }],
+    ['GET',  '#^/items/bulk/jobs$#', function () { require_login(); items_bulk_job_history(); }],
+    ['POST', '#^/items/bulk/jobs$#', function () { require_login(); items_bulk_job_preview(); }],
+    ['GET',  '#^/items/bulk/jobs/(\d+)$#', function ($id) { require_login(); items_bulk_job_status((int) $id); }],
+    ['POST', '#^/items/bulk/jobs/(\d+)$#', function ($id) { require_login(); items_bulk_job_submit((int) $id); }],
+    ['GET',  '#^/items/bulk/jobs/(\d+)/results\.csv$#', function ($id) { require_login(); items_bulk_job_download((int) $id); }],
+    ['POST', '#^/items/bulk/review$#',  function () { require_login(); items_bulk_review(); }],
+    ['POST', '#^/items/bulk/apply$#',   function () { require_login(); items_bulk_apply(); }],
     ['GET',  '#^/items/(\d+)$#',        function ($id) { require_login(); items_show((int) $id); }],
     ['GET',  '#^/items/(\d+)/edit$#',   function ($id) { require_login(); items_edit((int) $id); }],
     ['POST', '#^/items/(\d+)/fitted$#',        function ($id) { require_login(); items_fitted_install((int) $id); }],
@@ -250,6 +286,15 @@ $routes = [
                                          }],
     ['GET',  '#^/items/(\d+)/photos$#',
                                          function ($id) { require_login(); items_photos((int) $id); }],
+    ['GET',  '#^/maintenance-reminders$#', function () { require_login(); items_maintenance_reminders(); }],
+    ['POST', '#^/items/(\d+)/maintenance-reminder$#',
+                                         function ($id) { require_login(); items_maintenance_reminder((int) $id); }],
+    ['POST', '#^/items/(\d+)/maintenance$#',
+                                         function ($id) { items_maintenance_save((int) $id); }],
+    ['POST', '#^/items/(\d+)/maintenance/(\d+)$#',
+                                         function ($id, $entryId) { items_maintenance_save((int) $id, (int) $entryId); }],
+    ['POST', '#^/items/(\d+)/maintenance/(\d+)/delete$#',
+                                         function ($id, $entryId) { items_maintenance_save((int) $id, (int) $entryId, true); }],
     ['GET',  '#^/items/(\d+)/links$#',
                                          function ($id) { require_login(); items_links_index((int) $id); }],
     ['POST', '#^/items/(\d+)/links$#',
@@ -261,6 +306,10 @@ $routes = [
     ['GET',  '#^/environments/new$#',   function () { require_login(); environments_new(); }],
     ['POST', '#^/environments$#',       function () { require_login(); environments_save(); }],
 
+    ['POST', '#^/hardware-models/(\d+)/parts/(\d+)/evidence$#',
+                                         function ($model, $item) { require_login(); hardware_models_part_evidence((int) $model, (int) $item); }],
+    ['GET',  '#^/hardware-models/(\d+)/parts$#',
+                                         function ($id) { require_login(); hardware_models_parts((int) $id); }],
     ['GET',  '#^/hardware-models$#',           function () { require_login(); hardware_models_index(); }],
     ['POST', '#^/hardware-models$#',           function () { require_login(); hardware_models_store(); }],
     ['GET',  '#^/hardware-models/new$#',       function () { require_login(); hardware_models_new(); }],
@@ -279,6 +328,9 @@ $routes = [
 
     ['GET',  '#^/import$#',                    function () { require_login(); import_index(); }],
     ['POST', '#^/import$#',                    function () { require_login(); import_run(); }],
+    ['POST', '#^/import/review$#',             function () { require_login(); import_decide(); }],
+    ['POST', '#^/import/apply$#',              function () { require_login(); import_apply(); }],
+    ['POST', '#^/import/review\.csv$#',        function () { require_login(); import_download(); }],
 
     ['GET',  '#^/profile$#',                   function () { require_login(); profile_index(); }],
     ['POST', '#^/profile$#',                   function () { require_login(); profile_save(); }],

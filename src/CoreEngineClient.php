@@ -45,14 +45,19 @@ final class CoreEngineClient
         return $this->request('GET', $path, $query);
     }
 
-    public function post(string $path, array $body = []): array
+    public function post(string $path, array $body = [], ?string $idempotencyKey = null): array
     {
-        return $this->request('POST', $path, [], $body);
+        return $this->request('POST', $path, [], $body, $idempotencyKey);
     }
 
     public function patch(string $path, array $body = []): array
     {
         return $this->request('PATCH', $path, [], $body);
+    }
+
+    public function put(string $path, array $body = []): array
+    {
+        return $this->request('PUT', $path, [], $body);
     }
 
     public function delete(string $path): array
@@ -76,41 +81,42 @@ final class CoreEngineClient
     public function upload(string $path, string $field, string $tmpPath, string $filename,
                            array $fields = []): array
     {
-        $ch = curl_init($this->baseUrl . $path);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $fields + [$field => new \CURLFile($tmpPath, null, $filename)],
-            CURLOPT_HTTPHEADER     => $this->headers(false),
-            CURLOPT_RETURNTRANSFER => true,
-        ]);
-        $body = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        return [json_decode((string) $body, true) ?? [], $status];
+        return $this->send($this->baseUrl . $path, 'POST', 60, $this->headers(false),
+            $fields + [$field => new \CURLFile($tmpPath, null, $filename)]);
     }
 
-    private function request(string $method, string $path, array $query = [], ?array $body = null): array
+    private function request(string $method, string $path, array $query = [], ?array $body = null, ?string $idempotencyKey = null): array
     {
         $url = $this->baseUrl . $path;
         if ($query !== []) {
             $url .= '?' . http_build_query($query);
         }
 
+        $headers = $this->headers($body !== null);
+        if ($idempotencyKey !== null) {
+            $headers[] = 'Idempotency-Key: ' . $idempotencyKey;
+        }
+        return $this->send($url, $method, 15, $headers,
+            $body === null ? null : json_encode($body));
+    }
+
+    private function send(string $url, string $method, int $timeout, array $headers,
+                          string|array|false|null $payload): array
+    {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST  => $method,
-            CURLOPT_HTTPHEADER     => $this->headers($body !== null),
+            CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_TIMEOUT        => $timeout,
         ]);
-        if ($body !== null) {
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+        if ($payload !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         }
 
-        $raw    = curl_exec($ch);
+        $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error  = curl_error($ch);
-        curl_close($ch);
+        $error = curl_error($ch);
 
         if ($raw === false) {
             // The engine is unreachable, not that it refused the request - a

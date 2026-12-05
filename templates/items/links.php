@@ -3,57 +3,72 @@
 <div class="pagehead">
   <div>
     <span class="eyebrow"><a href="<?= e(url('/items/' . (int) $item['id'])) ?>">&larr; <?= e($item['title']) ?></a></span>
-    <h1>Related items</h1>
+    <h1>Where is it used?</h1>
   </div>
 </div>
 
-<div class="cols cols--main">
+<?php
+$canEditLinks = !empty($item['can_edit']);
+$groups = [
+    [$inside, ['installed_in' => 'Installed in', 'spare_for' => 'Spare for',
+               'bundled_with' => 'Supplied with', 'connects_to' => 'Connects to']],
+    [$contains, ['installed_in' => 'Installed peripherals', 'spare_for' => 'Stored spares',
+                 'bundled_with' => 'Bundled items', 'connects_to' => 'Connected items']],
+];
+$compatibility = in_array($item['kind'] ?? '', ['peripheral', 'game', 'application'], true)
+    ? ($item['compatibility']['names'] ?? []) : [];
+?>
+<div class="<?= $canEditLinks ? 'cols cols--main' : '' ?>">
   <div>
-    <section class="panel">
-      <h2 class="panel__title">This contains</h2>
-      <?php if (!$contains): ?>
-        <p class="hint" style="margin:0">Nothing yet.</p>
-      <?php else: ?>
-        <table class="table table--plain">
-          <?php foreach ($contains as $l): ?>
-            <tr>
-              <td><a href="<?= e(url('/items/' . (int) $l['id'])) ?>"><?= e($l['title']) ?></a></td>
-              <td class="hint"><?= e($relations[$l['relation']] ?? $l['relation']) ?></td>
-              <td style="width:1%">
-                <form method="post" action="<?= e(url('/items/' . (int) $item['id'] . '/links/' . (int) $l['link_id'])) ?>">
-                  <?= csrf_field() ?>
-                  <button class="btn btn--sm" type="submit" data-confirm="Remove this relation?">&times;</button>
-                </form>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </table>
-      <?php endif; ?>
-    </section>
-
-    <section class="panel">
-      <h2 class="panel__title">This is inside</h2>
-      <?php if (!$inside): ?>
-        <p class="hint" style="margin:0">Nothing yet.</p>
-      <?php else: ?>
-        <table class="table table--plain">
-          <?php foreach ($inside as $l): ?>
-            <tr>
-              <td><a href="<?= e(url('/items/' . (int) $l['id'])) ?>"><?= e($l['title']) ?></a></td>
-              <td class="hint"><?= e($relations[$l['relation']] ?? $l['relation']) ?></td>
-              <td style="width:1%">
-                <form method="post" action="<?= e(url('/items/' . (int) $item['id'] . '/links/' . (int) $l['link_id'])) ?>">
-                  <?= csrf_field() ?>
-                  <button class="btn btn--sm" type="submit" data-confirm="Remove this relation?">&times;</button>
-                </form>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </table>
-      <?php endif; ?>
-    </section>
+    <?php if (!empty($item['location']['name'])): ?>
+      <section class="panel">
+        <h2 class="panel__title">Stored at</h2>
+        <p><?= e(($item['location']['path'] ?? '') ?: $item['location']['name']) ?></p>
+      </section>
+    <?php endif; ?>
+    <?php if ($compatibility !== []): ?>
+      <section class="panel">
+        <h2 class="panel__title">Recorded compatibility</h2>
+        <ul>
+          <?php foreach ($compatibility as $model): ?><li><?= e($model) ?></li><?php endforeach; ?>
+        </ul>
+      </section>
+    <?php endif; ?>
+    <?php if (!$contains && !$inside): ?>
+      <section class="panel"><p class="hint">No related items have been recorded.</p></section>
+    <?php endif; ?>
+    <?php foreach ($groups as [$links, $headings]): ?>
+      <?php foreach ($headings as $relation => $heading): ?>
+        <?php $related = array_filter($links, fn(array $link) => $link['relation'] === $relation); ?>
+        <?php if ($related === []) { continue; } ?>
+        <section class="panel">
+          <h2 class="panel__title"><?= e($heading) ?></h2>
+          <table class="table table--plain">
+            <?php foreach ($related as $l): ?>
+              <tr>
+                <td>
+                  <a href="<?= e(url('/items/' . (int) $l['id'])) ?>"><?= e($l['title']) ?></a>
+                  <?php if (!empty($l['note'])): ?><div class="hint"><?= e($l['note']) ?></div><?php endif; ?>
+                </td>
+                <td class="hint"><?= e(($l['location']['path'] ?? '') ?: ($l['location']['name'] ?? '')) ?></td>
+                <?php if ($canEditLinks): ?>
+                  <td style="width:1%">
+                    <form method="post" action="<?= e(url('/items/' . (int) $item['id'] . '/links/' . (int) $l['link_id'])) ?>">
+                      <?= csrf_field() ?>
+                      <button class="btn btn--sm" type="submit" data-confirm="Remove this relation?"
+                              aria-label="Remove relation to <?= e($l['title']) ?>">&times;</button>
+                    </form>
+                  </td>
+                <?php endif; ?>
+              </tr>
+            <?php endforeach; ?>
+          </table>
+        </section>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
   </div>
 
+  <?php if ($canEditLinks): ?>
   <div>
     <section class="panel">
       <h2 class="panel__title">Find an entry to relate</h2>
@@ -113,4 +128,5 @@
     </section>
     <?php endif; ?>
   </div>
+  <?php endif; ?>
 </div>

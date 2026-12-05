@@ -5,6 +5,9 @@
     <span class="eyebrow"><?= e($library['name']) ?></span>
     <h1>Locations</h1>
   </div>
+  <div class="pagehead__actions">
+    <a class="btn" href="<?= e(url('/locations/inventory')) ?>">Shelf inventory</a>
+  </div>
 </div>
 
 <?php partial('manage_nav', ['current' => 'locations']) ?>

@@ -38,6 +38,8 @@ $copies = $copies ?? null;
 ?>
 <section class="panel">
   <h2 class="panel__title">Copies on the shelf</h2>
+  <p><a class="btn btn--sm" href="<?= e(url('/titles/' . (int) $title['id'] . '/copies')) ?>">Compare copies</a></p>
+
   <?php if ($copies === null): ?>
     <p class="hint">Could not read the copies.</p>
   <?php elseif ($copies === []): ?>

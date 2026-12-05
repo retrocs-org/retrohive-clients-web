@@ -1,0 +1,14 @@
+{
+  "name": "retrohive-clients-web",
+  "title": "RetroHive web client",
+  "github": "https://github.com/retrocs-org/retrohive-clients-web",
+  "build_file": "BUILD",
+  "version_files": [
+    {"path": "src/version.php", "pattern": "^const CLIENT_VERSION\\s*=\\s*'([^']+)';"}
+  ],
+  "checks": [
+    {"run": ["make", "test"], "requires": ["php"]},
+    {"run": ["make", "test-live"], "requires": ["php", "python3"], "if_env": "RETROHIVE_TEST_DB_USER"}
+  ],
+  "archives": ["tar.gz", "zip"]
+}

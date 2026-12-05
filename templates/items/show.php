@@ -49,6 +49,15 @@ $copyWord = $isHardware ? 'unit' : 'copy';
 //
 // The grid collapses to one column under 40rem, where stacking is right.
 ?>
+<?php if ($cleanupReview !== null): ?>
+  <nav class="formactions" aria-label="Cleanup review">
+    <span><?= e($cleanupReview['label']) ?></span>
+    <a class="btn" href="<?= e(url('/items/health/next', [
+        'library' => $item['library']['slug'], 'view' => $cleanupReview['view'], 'after' => $item['id'],
+    ])) ?>">Next item</a>
+    <a href="<?= e(url('/items/health', ['library' => $item['library']['slug']])) ?>">Library health</a>
+  </nav>
+<?php endif; ?>
 <div class="titleblock" style="--spine: var(--accent-2)">
   <div class="entry-head">
     <?php if (!empty($item['cover']['display'])): ?>
@@ -88,6 +97,14 @@ $copyWord = $isHardware ? 'unit' : 'copy';
     <div class="entry-head__facts">
       <span class="eyebrow"><?= e($item['platform']['name'] ?? '') ?> · <?= e($item['category']['name'] ?? '') ?></span>
       <h1 style="margin:.2rem 0 0"><?= e($item['title']) ?></h1>
+      <?php if (!empty($item['title_ref']['id'])): ?>
+        <p><a href="<?= e(url('/titles/' . $item['title_ref']['id'] . '/copies')) ?>">Compare copies</a>
+          <?php if (!empty($item['can_edit'])): ?>
+            · <a href="<?= e(url('/items/' . $item['id'] . '/copy-unlink')) ?>">Unlink copy</a>
+          <?php endif; ?>
+        </p>
+      <?php endif; ?>
+
       <?php if (!empty($item['subtitle'])): ?><p class="sub" style="margin:.15rem 0 0"><?= e($item['subtitle']) ?></p><?php endif; ?>
 
       <?php
@@ -163,7 +180,13 @@ $copyWord = $isHardware ? 'unit' : 'copy';
               ['item' => (int) $item['id'], 'kind' => 'prices'])) ?>">Look up valuation</a>
         <?php endif; ?>
         <?php endif; ?>
-        <a class="chip" href="<?= e(url('/items/' . (int) $item['id'] . '/links')) ?>">Related items</a>
+        <a class="chip" href="<?= e(url('/items/' . (int) $item['id'] . '/links')) ?>">Where is it used?</a>
+        <?php if ($isMachine && !empty($item['model']['id'])): ?>
+          <a class="chip" href="<?= e(url('/hardware-models/' . (int) $item['model']['id'] . '/parts')) ?>">Find compatible parts</a>
+        <?php endif; ?>
+        <?php if ($isHardware && ($maintenance ?? null) !== null): ?>
+          <a class="chip" href="#maintenance">Maintenance history</a>
+        <?php endif; ?>
       </p>
     </div>
   </div>
@@ -220,6 +243,10 @@ $copyWord = $isHardware ? 'unit' : 'copy';
   </section>
   <?php endif; ?>
 </div>
+<?php endif; ?>
+
+<?php if ($isHardware && ($maintenance ?? null) !== null): ?>
+  <?php require __DIR__ . '/maintenance.php'; ?>
 <?php endif; ?>
 
 <div class="cols cols--main">

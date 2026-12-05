@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Software updates shows the release notes and the command to update
+- Mail settings show whether delivery has been confirmed
+- Signing out checks the form token
+- Release tooling: `make release`, verified GitHub publishing, and a deploy script
+
 ## 1.0.0
 
 - Collection, software, hardware, video and audio shelves

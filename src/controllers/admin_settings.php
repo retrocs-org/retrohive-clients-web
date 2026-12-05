@@ -26,18 +26,7 @@ function admin_settings_index(): void
     [$body, $status] = $client->get('/admin/settings');
     if ($status !== 200) {
         flash('error', $body['error']['message'] ?? 'The server did not accept that request.');
-        // Where mail confirmation stands. Only on the tab that shows it - the other
-    // five have no use for it, and an extra request per settings page load to
-    // draw nothing would be a real cost for a cosmetic one.
-    $mail = null;
-    if ($activeKey === 'mail') {
-        [$mailBody, $mailStatus] = $client->get('/admin/mail');
-        if ($mailStatus === 200) {
-            $mail = $mailBody['data'] ?? null;
-        }
-    }
-
-    render('admin_settings', ['pageTitle' => 'Instance settings', 'sections' => [], 'meta' => [], 'update' => null, 'registration' => null]);
+        render('admin_settings', ['pageTitle' => 'Instance settings', 'sections' => [], 'meta' => [], 'update' => null, 'registration' => null]);
         return;
     }
 
@@ -92,6 +81,17 @@ function admin_settings_index(): void
         [$rateBody, $rateStatus] = $client->get('/admin/exchange-rates');
         if ($rateStatus === 200) {
             $rates = $rateBody['data'] ?? [];
+        }
+    }
+
+    // Where mail confirmation stands. Only on the tab that shows it - the other
+    // tabs have no use for it, and an extra request per settings page load to
+    // draw nothing would be a real cost for a cosmetic one.
+    $mail = null;
+    if ($activeKey === 'mail') {
+        [$mailBody, $mailStatus] = $client->get('/admin/mail');
+        if ($mailStatus === 200) {
+            $mail = $mailBody['data'] ?? null;
         }
     }
 

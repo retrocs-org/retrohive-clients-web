@@ -9,3 +9,6 @@
 .DS_Store
 *.log
 .env
+
+# Release output from tools/release.py - rebuilt, never committed.
+/dist/

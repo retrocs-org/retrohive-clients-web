@@ -50,6 +50,13 @@ function auth_login(): void
 
 function auth_logout(): void
 {
+    // The form carries a CSRF token; check it, so another site cannot sign
+    // somebody out (and revoke their engine token) with a hidden form post.
+    // A mismatch goes home rather than to the 419 page: nothing was changed.
+    $sent = $_POST['_csrf'] ?? '';
+    if (isset($_SESSION['api_token']) && (!is_string($sent) || !hash_equals(csrf_token(), $sent))) {
+        redirect('/');
+    }
     $client = CoreEngineClient::forSession();
     // Best effort: the token is revoked on the engine so it cannot be reused
     // even if it leaked, but a session that is about to be destroyed either

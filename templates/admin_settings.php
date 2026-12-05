@@ -29,6 +29,14 @@
             <a href="<?= e($update['release_url']) ?>" target="_blank" rel="noopener noreferrer">See the release</a>
           <?php endif; ?>
         </p>
+        <?php if (!empty($update['release_notes'])): ?>
+          <pre class="release-notes"><?= e((string) $update['release_notes']) ?></pre>
+        <?php endif; ?>
+        <p class="hint">
+          On the server:
+          <code>sudo deploy/refresh-retrohive-core.sh <?= e((string) $update['latest_version']) ?></code>
+          - it backs up first when the release has migrations.
+        </p>
       <?php else: ?>
         <p>✓ Up to date.</p>
       <?php endif; ?>
@@ -282,10 +290,10 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
 
   <?php if ($s['key'] === 'mail'): ?>
     <?php
-    $mail = [];
-    foreach ($s['fields'] as $f) { $mail[$f['name']] = $f; }
-    $mv = fn(string $k, $d = '') => (string) ($mail[$k]['value'] ?? $d);
-    $on = fn(string $k) => !empty($mail[$k]['value']);
+    $mailFields = [];
+    foreach ($s['fields'] as $f) { $mailFields[$f['name']] = $f; }
+    $mv = fn(string $k, $d = '') => (string) ($mailFields[$k]['value'] ?? $d);
+    $on = fn(string $k) => !empty($mailFields[$k]['value']);
     $encrypted = $mv('smtp_security') !== '';
     ?>
     <section class="panel">
@@ -308,7 +316,7 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
         <div class="field" style="margin-bottom:1.1rem">
           <label class="checkline">
             <input type="checkbox" name="smtp_enabled" value="1" <?= $on('smtp_enabled') ? 'checked' : '' ?>>
-            <span><?= e((string) ($mail['smtp_enabled']['label'] ?? 'Enable mail support')) ?></span>
+            <span><?= e((string) ($mailFields['smtp_enabled']['label'] ?? 'Enable mail support')) ?></span>
           </label>
         </div>
 
@@ -401,7 +409,7 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
           <div class="field field--half">
             <label for="smtp_password">Password</label>
             <input id="smtp_password" name="smtp_password" type="password" autocomplete="new-password"
-                   placeholder="<?= !empty($mail['smtp_password']['is_set']) ? 'unchanged' : '' ?>">
+                   placeholder="<?= !empty($mailFields['smtp_password']['is_set']) ? 'unchanged' : '' ?>">
             <span class="hint">Blank leaves the stored one alone.</span>
           </div>
         </div>

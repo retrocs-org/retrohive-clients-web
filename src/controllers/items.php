@@ -25,6 +25,10 @@ function items_index(): void
         redirect('/login');
     }
 
+    if (($_GET['shared_filter'] ?? null) === '1' && ($_GET['library'] ?? null) !== $lib['slug']) {
+        not_found('This saved filter belongs to a library you cannot open.');
+    }
+
     $page   = max(1, (int) ($_GET['page'] ?? 1));
     // Each domain is genuinely a different thing to catalogue - a game
     // wants a genre, a machine an interface and a revision, a film a
@@ -40,12 +44,9 @@ function items_index(): void
     // re-derives what a WHERE clause should look like.
     $active = [];
     $query  = ['page' => $page, 'per_page' => 24, 'library' => $lib['slug']];
-    foreach (['q', 'platform', 'kind', 'category', 'genre', 'min_rating', 'condition',
-              'photos', 'status', 'sort', 'tag'] as $key) {
-        $val = trim((string) ($_GET[$key] ?? ''));
-        if ($val !== '') {
-            $query[$key] = $val;
-            $active[$key] = $val;
+    foreach (item_filter_values($_GET) as $key => $value) {
+        if ($key !== 'domain' && $key !== 'view') {
+            $query[$key] = $active[$key] = trim($value);
         }
     }
     if ($domain !== null) {
@@ -68,6 +69,7 @@ function items_index(): void
     // silently change what the section opens in for good.
     $viewKey = 'view:' . ($domain ?? 'all');
     $prefs   = user_prefs_all();
+    $savedFilters = saved_item_filters((int) $lib['id'], $prefs);
     if (isset($_GET['view'])) {
         $view = $_GET['view'] === 'table' ? 'table' : 'cards';
         // Cards is the default and is stored as no row at all - set_user_pref()
@@ -158,7 +160,7 @@ function items_index(): void
             // The platform list is already in hand and is not what failed, so
             // the filter bar still draws rather than collapsing to nothing on
             // top of an error message.
-            'active' => $active, 'sort' => $sort, 'view' => $view,
+            'active' => $active, 'sort' => $sort, 'view' => $view, 'savedFilters' => $savedFilters,
             'platforms' => $platforms, 'categories' => [], 'genres' => [],
         ]);
         return;
@@ -310,6 +312,7 @@ function items_index(): void
         'pages'      => (int) ($body['meta']['pages'] ?? 1),
         'total'      => (int) ($body['meta']['total'] ?? count($body['data'] ?? [])),
         'active'     => $active,
+        'savedFilters' => $savedFilters,
         'sort'       => $sort,
         'view'       => $view,
         'platforms'  => $platforms,
@@ -400,11 +403,21 @@ function items_show(int $id): void
     $links = $linksBody['data'] ?? [];
     $linkRelations = $linksBody['meta']['relations'] ?? [];
 
+    $maintenance = null;
+    if (($body['data']['domain'] ?? '') === 'hardware') {
+        [$maintenanceBody, $maintenanceStatus] = $client->get('/items/' . $id . '/maintenance');
+        if ($maintenanceStatus === 200) {
+            $maintenance = $maintenanceBody;
+        }
+    }
+
     render('items/show', [
         'pageTitle' => $body['data']['title'], 'item' => $body['data'], 'images' => $images,
+        'cleanupReview' => items_cleanup_context($body['data']),
         'history'   => $history,
         'contains' => $links['contains'] ?? [], 'inside' => $links['inside'] ?? [],
         'linkRelations' => $linkRelations,
+        'maintenance' => $maintenance,
     ]);
 }
 
@@ -1388,7 +1401,7 @@ function items_links_index(int $itemId): void
 
     [$linksBody] = $client->get('/items/' . $itemId . '/links');
 
-    $q = trim((string) ($_GET['q'] ?? ''));
+    $q = !empty($itemBody['data']['can_edit']) ? trim((string) ($_GET['q'] ?? '')) : '';
     $results = [];
     if ($q !== '') {
         [$searchBody] = $client->get('/items', ['q' => $q, 'per_page' => 15]);
@@ -1396,7 +1409,7 @@ function items_links_index(int $itemId): void
     }
 
     render('items/links', [
-        'pageTitle' => 'Related items · ' . $itemBody['data']['title'],
+        'pageTitle' => 'Where is it used? · ' . $itemBody['data']['title'],
         'item'      => $itemBody['data'],
         'contains'  => $linksBody['data']['contains'] ?? [],
         'inside'    => $linksBody['data']['inside'] ?? [],
@@ -1404,6 +1417,39 @@ function items_links_index(int $itemId): void
         'q'         => $q,
         'results'   => array_values($results),
     ]);
+}
+
+function items_maintenance_save(int $itemId, ?int $entryId = null, bool $delete = false): void
+{
+    require_login();
+    csrf_verify();
+    $client = CoreEngineClient::forSession();
+    $path = '/items/' . $itemId . '/maintenance';
+    if ($delete) {
+        [$body, $status] = $client->delete($path . '/' . $entryId);
+    } else {
+        $photo = (string) ($_POST['photo_id'] ?? '');
+        $payload = [
+            'kind' => (string) ($_POST['kind'] ?? ''),
+            'happened_on' => (string) ($_POST['happened_on'] ?? ''),
+            'note' => (string) ($_POST['note'] ?? ''),
+            'photo_id' => $photo === '' ? null : (int) $photo,
+        ];
+        if ($entryId === null && isset($_POST['completed_due_on'])) {
+            $payload['completed_due_on'] = (string) $_POST['completed_due_on'];
+        }
+        [$body, $status] = $entryId === null
+            ? $client->post($path, $payload)
+            : $client->put($path . '/' . $entryId, $payload);
+    }
+    if (in_array($status, [200, 201, 204], true)) {
+        flash('ok', $delete ? 'Maintenance record removed.' : 'Maintenance record saved.');
+    } else {
+        $details = $body['error']['details'] ?? [];
+        flash('error', $details !== [] ? implode(' ', $details)
+            : ($body['error']['message'] ?? 'Could not save the maintenance record.'));
+    }
+    redirect('/items/' . $itemId, [], 'maintenance');
 }
 
 function items_links_create(int $itemId): void
@@ -1480,4 +1526,39 @@ function images_decide(int $imageId, bool $approve): void
             : 'Photograph refused and removed.');
     }
     redirect($back);
+}
+
+function items_maintenance_reminder(int $itemId): void
+{
+    csrf_verify();
+    $date = (string) ($_POST['due_on'] ?? '');
+    $repeat = (string) ($_POST['repeat_months'] ?? '');
+    $client = CoreEngineClient::forSession();
+    [$body, $status] = $client->put('/items/' . $itemId . '/maintenance-reminder', [
+        'due_on' => $date === '' ? null : $date,
+        'repeat_months' => $date === '' || $repeat === '' ? null : (int) $repeat,
+    ]);
+    if ($status === 204) {
+        flash('ok', $date === '' ? 'Maintenance reminder cleared.' : 'Maintenance reminder scheduled.');
+    } else {
+        flash('error', $body['error']['message'] ?? 'Could not save the reminder.');
+    }
+    redirect('/items/' . $itemId, [], 'maintenance');
+}
+
+function items_maintenance_reminders(): void
+{
+    $library = working_library();
+    if ($library === null) {
+        not_found('Choose a library first.');
+    }
+    $client = CoreEngineClient::forSession();
+    [$body, $status] = $client->get('/libraries/' . (int) $library['id'] . '/maintenance-reminders');
+    if ($status !== 200) {
+        flash('error', $body['error']['message'] ?? 'Could not load maintenance reminders.');
+        redirect('/items');
+    }
+    render('items/maintenance-reminders', [
+        'pageTitle' => 'Maintenance reminders', 'library' => $library, 'reminders' => $body['data'],
+    ]);
 }
