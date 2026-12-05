@@ -499,11 +499,90 @@
       if (!tree || !bar) { return; }
 
       var fields = bar.querySelector('[data-order-fields]');
-      var undo   = bar.querySelector('[data-order-cancel]');
-      var start  = Array.prototype.map.call(tree.children, function (li) { return li; });
-      var dirty  = false;
+      var count = bar.querySelector('[data-order-count]');
+      var undo = bar.querySelector('[data-order-cancel]');
+      var details = document.querySelector('[data-category-details]');
+      var picture = document.querySelector('[data-category-picture]');
+      var start = rows();
+      var originalPositions = siblingPositions(start);
+      var orderDirty = false;
+      var detailsDirty = false;
+      var pictureDirty = false;
+      var submitting = null;
 
       function rows() { return Array.prototype.slice.call(tree.querySelectorAll('.treerow')); }
+
+      function siblingPositions(entries) {
+        var ranks = new Map();
+        var positions = new Map();
+        entries.forEach(function (row) {
+          var parent = row.getAttribute('data-parent');
+          var rank = ranks.get(parent) || 0;
+          positions.set(row, rank);
+          ranks.set(parent, rank + 1);
+        });
+        return positions;
+      }
+
+      function markRow(row, attribute, changed) {
+        row.toggleAttribute(attribute, changed);
+        var badge = row.querySelector('[data-category-unsaved]');
+        if (badge) {
+          badge.hidden = !row.matches('[data-order-changed], [data-details-changed], [data-picture-changed]');
+        }
+      }
+
+      function refreshOrder() {
+        var current = rows();
+        var positions = siblingPositions(current);
+        var changed = 0;
+        current.forEach(function (row) {
+          var moved = positions.get(row) !== originalPositions.get(row);
+          markRow(row, 'data-order-changed', moved);
+          if (moved) { changed++; }
+        });
+        orderDirty = changed > 0;
+        bar.hidden = !orderDirty;
+        count.textContent = orderDirty ? changed + (changed === 1 ? ' row reordered' : ' rows reordered') : '';
+        fields.replaceChildren();
+        if (!orderDirty) { return; }
+        current.forEach(function (row) {
+          var field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = 'order[]';
+          field.value = row.getAttribute('data-node');
+          fields.appendChild(field);
+        });
+      }
+
+      function refreshDetails() {
+        var row = document.getElementById('node-' + details.dataset.categoryDetails);
+        var name = details.elements.name;
+        var role = details.elements.role;
+        var selectedRole = role && Array.prototype.find.call(role.options, function (option) {
+          return option.defaultSelected;
+        });
+        var originalRole = role && (selectedRole ? selectedRole.value : role.options[0].value);
+        detailsDirty = name.value !== name.defaultValue || Boolean(role && role.value !== originalRole);
+        if (!row) { return; }
+        markRow(row, 'data-details-changed', detailsDirty);
+        row.querySelector('[data-category-label]').textContent = name.value.trim() || name.defaultValue;
+      }
+
+      if (details) {
+        details.addEventListener('input', refreshDetails);
+        details.addEventListener('change', refreshDetails);
+        details.addEventListener('submit', function () { submitting = 'details'; });
+      }
+      if (picture) {
+        picture.addEventListener('change', function () {
+          var row = document.getElementById('node-' + picture.dataset.categoryPicture);
+          pictureDirty = picture.files.length > 0;
+          if (row) { markRow(row, 'data-picture-changed', pictureDirty); }
+        });
+        picture.form.addEventListener('submit', function () { submitting = 'picture'; });
+      }
+      bar.addEventListener('submit', function () { submitting = 'order'; });
 
       /* A node's block is itself plus every row indented under it, contiguous in a
          depth-first list - so moving a branch takes its children along. */
@@ -526,21 +605,6 @@
           if (+all[j].getAttribute('data-depth') < depth) { return null; }
         }
         return null;
-      }
-
-      function markDirty() {
-        dirty = true;
-        bar.removeAttribute('hidden');
-        fields.innerHTML = '';
-        rows().forEach(function (r) {
-          var id = r.getAttribute('data-node');
-          if (!id) { return; }
-          var f = document.createElement('input');
-          f.type = 'hidden';
-          f.name = 'order[]';
-          f.value = id;
-          fields.appendChild(f);
-        });
       }
 
       /* And the same after the tree opens or closes a branch, for the same
@@ -590,15 +654,13 @@
         } else {
             btn.blur();
         }
-        markDirty();
+        refreshOrder();
       });
 
       if (undo) {
         undo.addEventListener('click', function () {
           start.forEach(function (li) { tree.appendChild(li); });
-          bar.setAttribute('hidden', 'hidden');
-          fields.innerHTML = '';
-          dirty = false;
+          refreshOrder();
           // Undo touches nothing on the server, so without this it is silent: the rows
           // move back and nothing says whether it worked.
           if (window.RetroHive && window.RetroHive.notify) {
@@ -608,7 +670,10 @@
       }
 
       window.addEventListener('beforeunload', function (e) {
-        if (!dirty) { return; }
+        var hasOtherChanges = (orderDirty && submitting !== 'order')
+          || (detailsDirty && submitting !== 'details') || (pictureDirty && submitting !== 'picture');
+        submitting = null;
+        if (!hasOtherChanges) { return; }
         e.preventDefault();
         e.returnValue = '';
       });

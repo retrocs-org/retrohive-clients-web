@@ -30,7 +30,6 @@ function admin_settings_index(): void
         return;
     }
 
-    [$updateBody] = $client->get('/admin/update');
     [$regBody] = $client->get('/admin/registration');
     $registration = $regBody['data'] ?? null;
     if ($registration !== null && !empty($registration['secret_url'])) {
@@ -74,6 +73,12 @@ function admin_settings_index(): void
         $activeKey = 'security';
     }
 
+    $update = null;
+    if ($activeKey === 'updates') {
+        [$updateBody] = $client->get('/admin/update');
+        $update = $updateBody['data'] ?? null;
+    }
+
     // What rates are held, for the General tab's refresh panel. Only fetched for
     // the tab that shows it: three tabs out of four have no use for it.
     $rates = [];
@@ -95,15 +100,17 @@ function admin_settings_index(): void
         }
     }
 
+    $rateDates = array_column($rates, 'observed_on');
     render('admin_settings', [
         'pageTitle'    => 'Instance settings',
         'sections'     => $sections,
         'activeKey'    => $activeKey,
         'meta'         => $body['meta'] ?? [],
-        'update'       => $updateBody['data'] ?? null,
+        'update'       => $update,
         'registration' => $registration,
         'mail'         => $mail,
         'rates'        => $rates,
+        'latestRateDate' => $rateDates === [] ? null : max($rateDates),
     ]);
 }
 
@@ -152,6 +159,8 @@ function admin_update_check(): void
         flash('error', $body['error']['message'] ?? 'Could not check.');
     } elseif (!empty($body['data']['error'])) {
         flash('error', $body['data']['error']);
+    } elseif (!empty($body['data']['no_published_release'])) {
+        flash('ok', 'No stable release has been published yet.');
     } else {
         flash('ok', !empty($body['data']['update_available'])
             ? 'A newer version is available.' : 'You are up to date.');

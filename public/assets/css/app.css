@@ -1977,6 +1977,20 @@ dialog.lightbox .lightbox__cap { color: var(--dim); font-size: .82rem; padding: 
 
 .treerow.just-moved { background: var(--surface1); border-radius: 6px; }
 
+.treelist[data-tree] .treerow:is([data-order-changed], [data-details-changed], [data-picture-changed]) {
+  background: var(--surface);
+  border-radius: 6px;
+}
+.treelist[data-tree] .treerow[data-depth="0"] > a,
+.treelist[data-tree] .treerow:is([data-order-changed], [data-details-changed], [data-picture-changed]) > a {
+  font-weight: 700;
+}
+.category-unsaved {
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
 /* Category editor rows: the node fills the line, its controls sit at the end and
    only appear on hover or keyboard focus. Always-visible buttons on seventy-eight
    rows is a wall of chrome; hidden ones you cannot reach by keyboard are worse, so

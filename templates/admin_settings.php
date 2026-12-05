@@ -22,6 +22,8 @@
       <p>Running <?= e($update['current_version']) ?>.</p>
       <?php if (!empty($update['error'])): ?>
         <p>⚠ <?= e($update['error']) ?></p>
+      <?php elseif (!empty($update['no_published_release'])): ?>
+        <p>No stable release has been published yet.</p>
       <?php elseif (!empty($update['update_available'])): ?>
         <p>
           ⚠ <?= e($update['latest_version']) ?> is available.
@@ -272,8 +274,8 @@ $showKeys = $activeKey === 'security' ? ['security', 'logging'] : [$activeKey];
       </p>
       <?php if (!empty($rates)): ?>
         <p class="hint" style="margin:0 0 .6rem">
-          <?= (int) count($rates) ?> held, most recently for
-          <?= e((string) ($rates[0]['on'] ?? '—')) ?>.
+          <?= (int) count($rates) ?> held<?php if (!empty($latestRateDate)): ?>, most recently for
+            <time datetime="<?= e($latestRateDate) ?>"><?= e($latestRateDate) ?></time><?php endif; ?>.
         </p>
       <?php else: ?>
         <p class="hint" style="margin:0 0 .6rem;color:var(--bad)">

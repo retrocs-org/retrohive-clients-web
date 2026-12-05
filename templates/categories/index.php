@@ -102,6 +102,7 @@ foreach ($byParent as $parentId => $children) {
         <input type="hidden" name="platform_id" value="<?= $platformId ?>">
         <input type="hidden" name="action" value="order">
         <span data-order-fields></span>
+        <span class="hint" data-order-count role="status"></span>
         <button class="btn btn--sm btn--accent" type="submit">Save changes</button>
         <button class="btn btn--sm" type="button" data-order-cancel>Revert changes</button>
       </form>
@@ -116,7 +117,7 @@ foreach ($byParent as $parentId => $children) {
         $open   = !empty($openIds[$id]);
         $indent = (int) $n['depth'] * 1.2;
         ?>
-        <li class="treerow" id="node-<?= $id ?>" data-node="<?= $id ?>" data-parent="<?= $parent ?>"
+        <li class="treerow" id="node-<?= $id ?>" data-node="<?= $id ?>" data-parent="<?= $parent ?>" data-depth="<?= (int) $n['depth'] ?>"
             <?= $kids ? 'data-haskids' : '' ?> <?= $open ? 'data-open' : '' ?>
             style="padding-left:<?= $indent ?>rem">
           <?php if ($kids): ?>
@@ -128,9 +129,11 @@ foreach ($byParent as $parentId => $children) {
           <?php endif; ?>
           <a class="<?= $selected !== null && (int) $selected['id'] === $id ? 'on' : '' ?>"
              href="<?= e($nodeUrl($id)) ?>">
-            <?php if ((int) $n['depth'] === 0): ?><strong><?= e($n['name']) ?></strong>
-            <?php else: ?><?= e($n['name']) ?><?php endif; ?>
+            <span data-category-label><?= e($n['name']) ?></span>
           </a>
+          <?php if (!empty($mayEdit)): ?>
+            <span class="category-unsaved" data-category-unsaved hidden>Unsaved</span>
+          <?php endif; ?>
           <?php
           // Reordering and removal, on the row they act on.
           //
@@ -232,7 +235,7 @@ foreach ($byParent as $parentId => $children) {
         <h2 class="panel__title mono" style="font-size:.85rem;font-weight:normal">
           <?= e($selected['path']) ?>
         </h2>
-        <form method="post" action="<?= e(url('/categories')) ?>" class="form">
+        <form method="post" action="<?= e(url('/categories')) ?>" class="form" data-category-details="<?= $sid ?>">
           <?= csrf_field() ?>
           <input type="hidden" name="id" value="<?= $sid ?>">
           <input type="hidden" name="platform_id" value="<?= $platformId ?>">
@@ -378,7 +381,7 @@ foreach ($byParent as $parentId => $children) {
                 enctype="multipart/form-data" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
             <?= csrf_field() ?>
             <input type="hidden" name="platform_id" value="<?= $platformId ?>">
-            <input type="file" name="image" accept="image/*" style="flex:1;min-width:12rem">
+            <input type="file" name="image" accept="image/*" data-category-picture="<?= $sid ?>" style="flex:1;min-width:12rem">
             <button class="btn btn--sm" type="submit">Upload</button>
           </form>
 
