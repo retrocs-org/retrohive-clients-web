@@ -21,6 +21,35 @@
   $diskPct = $sys['disk_used_pct'] ?? null;
   ?>
 
+<section class="panel">
+  <h2 class="panel__title">Backups and restore verification</h2>
+  <?php if (!isset($data['backup'])): ?>
+    <p>Backup status reporting is not configured.</p>
+  <?php else:
+    $backup = $data['backup']['latest_backup'] ?? null;
+    $verification = $data['backup']['latest_verification'] ?? null;
+  ?>
+    <p><strong>Latest recorded backup</strong><br>
+      <?php if ($backup === null): ?>
+        No completed backup has been recorded.
+      <?php else: ?>
+        Archive <?= e($backup['archive']) ?> · <?= e($backup['completed_at']) ?>
+      <?php endif; ?>
+    </p>
+    <p><strong>Latest recorded restore verification</strong><br>
+      <?php if ($verification === null): ?>
+        No restore verification has been recorded.
+      <?php else: ?>
+        <?= $verification['outcome'] === 'passed' ? 'Passed' : 'Failed' ?> ·
+        Archive <?= e($verification['archive']) ?> · <?= e($verification['completed_at']) ?>
+      <?php endif; ?>
+    </p>
+    <?php if ($backup !== null && ($verification === null || $verification['archive'] !== $backup['archive'])): ?>
+      <p>The latest restore verification result does not cover this backup.</p>
+    <?php endif; ?>
+  <?php endif; ?>
+</section>
+
 <div class="stats">
   <div class="stat">
     <span class="stat__n"><?= e($php['version'] ?? '—') ?></span>

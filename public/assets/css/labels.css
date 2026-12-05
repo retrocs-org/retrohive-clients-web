@@ -1,0 +1,28 @@
+body { font: 16px system-ui, sans-serif; color: #172033; background: #f3f5f8; margin: 24px; }
+.controls { margin-bottom: 24px; }
+.controls form { display: flex; flex-wrap: wrap; gap: 8px; }
+input, button { font: inherit; }
+.label-sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; }
+.label {
+  box-sizing: border-box;
+  min-height: 120px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  background: white;
+  border: 1px solid #b2b7c1;
+  overflow-wrap: anywhere;
+}
+.label canvas { width: 90px; height: 90px; image-rendering: pixelated; }
+.label small { display: block; margin-top: 4px; }
+.selector { grid-column: 1 / -1; }
+@page { margin: 10mm; }
+@media print {
+  body { margin: 0; color: black; background: white; }
+  .controls, .selector, .label:not(.is-selected) { display: none; }
+  .label-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm; }
+  .label { height: 40mm; grid-template-columns: 30mm minmax(0, 1fr); break-inside: avoid; overflow: hidden; }
+  .label canvas { width: 30mm; height: 30mm; }
+}

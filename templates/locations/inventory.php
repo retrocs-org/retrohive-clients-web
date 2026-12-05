@@ -4,6 +4,11 @@
     <a class="eyebrow" href="<?= e(url('/locations')) ?>">Locations</a>
     <h1>Shelf inventory</h1>
   </div>
+  <?php if ($canStart && !empty($quickAddLocation)): ?>
+    <a class="btn" href="<?= e(url('/items/quick-add', [
+        'library' => $library['slug'], 'location_id' => $quickAddLocation,
+    ])) ?>">Quick add to this shelf</a>
+  <?php endif; ?>
 </div>
 
 <?php if ($inventory === null): ?>
@@ -28,13 +33,19 @@
     <?php if ($locations === []): ?>
       <p>Add a location to start an inventory.</p>
     <?php elseif ($canStart): ?>
+      <form method="get" class="form" action="<?= e(url($path)) ?>">
+        <label class="field">Scan or enter a shelf label
+          <input name="label" required>
+        </label>
+        <button class="btn">Find shelf</button>
+      </form>
       <form method="post" class="form" action="<?= e(url($path)) ?>">
         <?= csrf_field() ?>
         <label class="field">Location
           <select name="location_id" required>
             <option value="">Choose a location</option>
             <?php foreach ($locations as $place): ?>
-              <option value="<?= (int) $place['id'] ?>"><?= str_repeat('&nbsp;', (int) $place['depth'] * 2) ?><?= e($place['name']) ?></option>
+              <option value="<?= (int) $place['id'] ?>" <?= (int) $place['id'] === $selectedLocation ? 'selected' : '' ?>><?= str_repeat('&nbsp;', (int) $place['depth'] * 2) ?><?= e($place['name']) ?></option>
             <?php endforeach; ?>
           </select>
         </label>
@@ -62,7 +73,7 @@
           <option value="title" <?= $mode === 'title' ? 'selected' : '' ?>>Title</option>
         </select>
       </label>
-      <label class="field">Barcode or title
+      <label class="field">Barcode, copy label, or title
         <input name="q" value="<?= e($search) ?>" required autofocus>
       </label>
       <button class="btn btn--accent">Find item</button>

@@ -7,6 +7,7 @@
   </div>
   <div class="pagehead__actions">
     <a class="btn" href="<?= e(url('/locations/inventory')) ?>">Shelf inventory</a>
+    <a class="btn" href="<?= e(url('/labels')) ?>">Print QR labels</a>
   </div>
 </div>
 
@@ -124,6 +125,7 @@
                    title="Blank inherits from whatever it is part of. 0 is the entrance level; below it is negative.">
           </td>
           <td style="white-space:nowrap">
+            <a class="btn btn--sm" href="<?= e(url('/labels', ['location' => $rid])) ?>">QR label</a>
             <button class="btn btn--sm" type="submit" name="action" value="save">Save</button>
             <button class="btn btn--sm" type="submit" name="action" value="delete"
                     data-confirm="Remove &quot;<?= e($r['name']) ?>&quot;? This only works while nothing is filed in it or in anything beneath it.">

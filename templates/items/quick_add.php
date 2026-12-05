@@ -2,7 +2,7 @@
   <div><span class="eyebrow"><?= e($library['name']) ?></span><h1>Quick add</h1></div>
 </div>
 <?php $formValue = static fn(string $key): string => is_string($_POST[$key] ?? null)
-    ? $_POST[$key] : (string) ($draft[$key] ?? ''); ?>
+    ? $_POST[$key] : (string) ($draft[$key] ?? ($key === 'location_id' ? $presetLocation : '')); ?>
 <?php if ($drafts !== null): ?>
   <p><a class="btn" href="<?= e(url('/items/quick-add', ['library' => $library['slug'], 'capture' => '1'])) ?>">Open capture queue</a></p>
   <?php partial('quick_drafts', ['drafts' => $drafts, 'library' => $library]); ?>

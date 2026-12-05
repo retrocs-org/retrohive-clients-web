@@ -355,11 +355,15 @@ function items_quick_add(): void
         'revision' => $selected['revision'],
         'photo' => $selected['photo_name'] === null ? null : ['name' => $selected['photo_name']],
     ];
+    $requestedLocation = filter_var($_GET['location_id'] ?? null, FILTER_VALIDATE_INT);
+    $locationRows = location_breadcrumbs($locations['data'] ?? []);
+    $presetLocation = $activeId === 0 && $requestedLocation > 0
+        && in_array($requestedLocation, array_column($locationRows, 'id'), true) ? $requestedLocation : null;
     render('items/quick_add', [
         'pageTitle' => 'Quick add', 'library' => $library, 'draft' => $draft, 'drafts' => $drafts,
         'platforms' => $platforms['data'] ?? [],
         'categories' => categories_depth_first($categories['data'] ?? []),
-        'locations' => location_breadcrumbs($locations['data'] ?? []),
+        'locations' => $locationRows, 'presetLocation' => $presetLocation,
     ]);
 }
 

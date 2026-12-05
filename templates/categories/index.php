@@ -102,7 +102,6 @@ foreach ($byParent as $parentId => $children) {
         <input type="hidden" name="platform_id" value="<?= $platformId ?>">
         <input type="hidden" name="action" value="order">
         <span data-order-fields></span>
-        <span class="hint" data-order-count role="status"></span>
         <button class="btn btn--sm btn--accent" type="submit">Save changes</button>
         <button class="btn btn--sm" type="button" data-order-cancel>Revert changes</button>
       </form>
@@ -131,9 +130,6 @@ foreach ($byParent as $parentId => $children) {
              href="<?= e($nodeUrl($id)) ?>">
             <span data-category-label><?= e($n['name']) ?></span>
           </a>
-          <?php if (!empty($mayEdit)): ?>
-            <span class="category-unsaved" data-category-unsaved hidden>Unsaved</span>
-          <?php endif; ?>
           <?php
           // Reordering and removal, on the row they act on.
           //

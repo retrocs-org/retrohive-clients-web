@@ -52,7 +52,8 @@ function items_index(): void
     if ($domain !== null) {
         $query['domain'] = $domain;
     }
-    $sort = $query['sort'] ?? 'title';
+    $sort = $query['sort'] ?? (($query['q'] ?? '') !== '' ? 'relevance' : 'title');
+    $query['sort'] = $sort;
     // Cards by default - a shelf of boxed entries is recognised by its
     // cover, the same reasoning the real app's own view switch names
     // for defaulting there rather than a table of identical grey rows.

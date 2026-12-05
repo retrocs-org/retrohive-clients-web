@@ -53,8 +53,9 @@ function run_workflow_checks(string $address, string $file, string $log): void
     [$status] = workflow_request($browser, $address, '/items/filters', $csrf + ['name' => 'Only SNES', 'platform' => 'snes']);
     check($status === 303, 'Saving a filter should return to the collection.');
     [$status, $body] = workflow_request($browser, $address, '/items?platform=snes');
-    check($status === 200 && str_contains($body, 'Only SNES') && str_contains($body, 'Review bulk edit'),
-        'Collection should render saved filters and bulk selection.');
+    check($status === 200 && str_contains($body, 'Only SNES') && str_contains($body, 'Review selected items')
+        && str_contains($body, 'Review all editable matches') && str_contains($body, 'data-select-page'),
+        'Collection should expose separate selected and all-matches actions.');
 
     [$status, $body] = workflow_request($browser, $address, '/items/bulk/review', $csrf + ['item_ids' => ['4']]);
     check($status === 200 && str_contains($body, 'Existing game'), 'Bulk preview should list affected entries.');

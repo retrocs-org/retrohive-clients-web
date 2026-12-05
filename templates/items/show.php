@@ -181,6 +181,7 @@ $copyWord = $isHardware ? 'unit' : 'copy';
         <?php endif; ?>
         <?php endif; ?>
         <a class="chip" href="<?= e(url('/items/' . (int) $item['id'] . '/links')) ?>">Where is it used?</a>
+        <a class="chip" href="<?= e(url('/items/' . (int) $item['id'] . '/label')) ?>">Print QR label</a>
         <?php if ($isMachine && !empty($item['model']['id'])): ?>
           <a class="chip" href="<?= e(url('/hardware-models/' . (int) $item['model']['id'] . '/parts')) ?>">Find compatible parts</a>
         <?php endif; ?>

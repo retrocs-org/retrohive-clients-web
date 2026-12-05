@@ -45,6 +45,11 @@ function auth_login(): void
     $_SESSION['username']  = $body['data']['user']['username'] ?? null;
 
     flash('ok', 'Welcome back.');
+    $shelf = $_SESSION['shelf_label_return'] ?? null;
+    if ($shelf !== null) {
+        unset($_SESSION['shelf_label_return']);
+        redirect('/locations/inventory', $shelf);
+    }
     redirect('/');
 }
 

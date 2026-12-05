@@ -2,6 +2,7 @@
 """Exercise the browser client against a seeded, disposable Core Engine."""
 import argparse
 import base64
+import hashlib
 from http.cookiejar import CookieJar
 import json
 import os
@@ -103,6 +104,20 @@ def run(engine, tree, web, username, password):
     existing = api("/items", status=201, payload=item_data | {
         "title": "Workflow example", "barcode": "90123456", "notes": "Before preview",
     })
+    exact_catalog = api("/items", status=201, payload=item_data | {
+        "title": "Z catalogue match", "catalog_number": "90123456",
+    })
+    text_match = api("/items", status=201, payload=item_data | {"title": "A 90123456 guide"})
+    checked([row["id"] for row in api("/items?q=90123456&sort=relevance")] ==
+            [existing["id"], exact_catalog["id"], text_match["id"]],
+            "exact barcode and catalogue number matches precede title matches")
+    checked(api("/items?q=90123456&sort=title")[0]["id"] == text_match["id"],
+            "explicit alphabetical sorting remains available")
+    search, _ = browser.request("/items?q=90123456")
+    checked(0 <= search.find(b"Workflow example") < search.find(b"Z catalogue match") <
+            search.find(b"A 90123456 guide"), "web search defaults to exact-code matches first")
+    for temporary in (exact_catalog, text_match):
+        engine.request(f"/items/{temporary['id']}", token=token, verb="DELETE", status=204)
     api(f"/items/{existing['id']}/images", status=201,
         file=("file", "cover.png", "image/png", PNG))
     csv = ("Title,Platform,Type,Barcode,Notes,Developer\n"
@@ -206,9 +221,43 @@ def run(engine, tree, web, username, password):
 
     shelf = api("/locations", status=201, payload={"library_id": library_id, "name": "Checked shelf"})
     inventory = "/locations/inventory"
+    label_root = api("/meta")["catalogue_label_root"]
+    key = hashlib.sha256(label_root.encode()).hexdigest()[:24]
+    copy_label = f"RH1:{key}:i:{existing['id']}"
+    shelf_label = f"RH1:{key}:l:{library_id}:{shelf['id']}"
+    html, _ = browser.request(f"/items/{existing['id']}/label")
+    checked(copy_label.encode() in html and f"Copy #{existing['id']}".encode() in html,
+            "the printable copy label uses the shared native format")
+    html, _ = browser.request(f"/labels?location={shelf['id']}")
+    checked(shelf_label.encode() in html and b"Print selected labels" in html,
+            "the printable shelf label includes its library and exact location")
+    html, _ = browser.request(inventory + "?" + urlencode({"label": shelf_label}))
+    checked(re.search(rb'value="' + str(shelf["id"]).encode() + rb'"\s+selected', html) is not None,
+            "scanning a shelf label selects its location")
+    shelf_url = inventory + "?" + urlencode({"library": library_id, "label": shelf_label})
+    checked(b"data-web=" in browser.request(f"/labels?location={shelf['id']}")[0],
+            "printed shelf labels offer a phone browser URL")
+    scanner = Browser(web)
+    scanner.request(shelf_url, status=303)
+    login_page, _ = scanner.request("/login")
+    scanner.csrf = field(login_page, "_csrf")
+    _, headers = scanner.post("/login", {"username": username, "password": password}, status=303)
+    checked(headers["Location"] == shelf_url, "signing in returns to the scanned shelf link")
+    shelf_page, _ = scanner.request(shelf_url)
+    checked(b"Quick add to this shelf" in shelf_page, "the scanned shelf offers Quick Add")
+    quick, _ = scanner.request("/items/quick-add?" + urlencode({"location_id": shelf["id"]}))
+    checked(re.search(rb'value="' + str(shelf["id"]).encode() + rb'"\s+selected[^>]*>\s*Checked shelf', quick) is not None,
+            "Quick Add preselects the scanned shelf")
     browser.post(inventory, {"action": "start", "location_id": shelf["id"]}, status=303)
     html, _ = browser.request(inventory + "?q=90123456&mode=barcode")
     checked(b"Confirm Workflow example" in html, "a barcode finds the copy for shelf inventory")
+    html, _ = browser.request(inventory + "?" + urlencode({"q": copy_label}))
+    checked(b"Confirm Workflow example" in html and b"Confirm Cleanup copy" not in html,
+            "scanning a QR identifies one copy even when its retail barcode is shared")
+    other_label = copy_label.replace(key, "0" * 24)
+    html, _ = browser.request(inventory + "?" + urlencode({"q": other_label}))
+    checked(b"Confirm Workflow example" not in html, "foreign QR labels cannot select a local copy")
+
     browser.post(inventory, {"action": "confirm", "item_id": existing["id"]}, status=303)
     html, _ = browser.request(inventory)
     checked(b"Found somewhere unexpected (1)" in html and api(f"/items/{existing['id']}")["location"] is None,
@@ -284,6 +333,34 @@ def run(engine, tree, web, username, password):
           [$argv[1], $argv[2]]);"""
     subprocess.run(["php", "-r", fixture, str(library_id), str(editor["id"])], cwd=tree, check=True)
     editor_browser.sign_in("workflow-editor", editor_password)
+
+    other_library = api("/libraries", status=201, payload={"name": "Search archive", "with_structure": True})
+    other_id = other_library["id"]
+    other_category = next(row for row in api(f"/categories?library_id={other_id}") if row["domain"] == "software")
+    archived = api("/items", status=201, payload=item_data | {
+        "library_id": other_id, "category_id": other_category["id"], "title": "Workflow example archived",
+    })
+    reference = api("/titles", status=201, payload={
+        "name": "Workflow example reference", "platform_id": platform["id"], "category_id": category["id"],
+    })
+    search_path = "/search?" + urlencode({"q": "Workflow example", "library": library["slug"]})
+    grouped, _ = browser.request(search_path)
+    current_html = grouped.split(b'id="search-current"', 1)[1].split(b"</section>", 1)[0]
+    other_html = grouped.split(b'id="search-other"', 1)[1].split(b"</section>", 1)[0]
+    titles_html = grouped.split(b'id="search-titles"', 1)[1].split(b"</section>", 1)[0]
+    current_link = f"/items/{existing['id']}\"".encode()
+    archived_link = f"/items/{archived['id']}\"".encode()
+    checked(current_link in current_html and archived_link not in current_html
+            and archived_link in other_html and current_link not in other_html and b"Search archive" in other_html
+            and f"/titles/{reference['id']}\"".encode() in titles_html,
+            "search separates the selected library, other readable libraries and catalogue titles")
+    restricted, _ = editor_browser.request(search_path)
+    checked(current_link in restricted and archived_link not in restricted and b"Search archive" not in restricted,
+            "grouped search never exposes a private library to an account without access")
+    hardware_search, _ = browser.request(search_path + "&domain=hardware")
+    checked(current_link not in hardware_search and archived_link not in hardware_search
+            and b'id="search-titles"' not in hardware_search,
+            "search respects the active catalogue section")
 
     fields = {"title": "Photographed draft", "platform_id": str(platform["id"]), "category_id": str(category["id"])}
     _, headers = browser.post("/items/quick-add", fields | {"action": "draft"}, status=303,

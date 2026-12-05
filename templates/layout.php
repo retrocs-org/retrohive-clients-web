@@ -203,18 +203,15 @@ if (true || !empty($noindex)):
     // From the page being rendered, not from the query string: /software carries its
     // domain in the route rather than in a parameter, so reading $_GET would have kept
     // the filter only when somebody had already typed it into the URL.
-    $searchDomain = (string) ($domain ?? ($_GET['domain'] ?? ''));
-    if (!in_array($searchDomain, ['software', 'hardware'], true)) {
-        $searchDomain = '';
-    }
+    $searchDomain = search_domain($domain ?? ($_GET['domain'] ?? null));
     ?>
-    <form class="quicksearch" method="get" action="<?= e(url('/items')) ?>" role="search">
+    <form class="quicksearch" method="get" action="<?= e(url('/search')) ?>" role="search">
       <?php if ($searchDomain !== ''): ?>
         <input type="hidden" name="domain" value="<?= e($searchDomain) ?>">
       <?php endif; ?>
       <input type="search" name="q"
-             placeholder="<?= $searchDomain === 'software' ? 'Search software' : ($searchDomain === 'hardware' ? 'Search hardware' : 'Search titles, studios, catalog no.') ?>"
-             value="<?= e($_GET['q'] ?? '') ?>"
+             placeholder="<?= $searchDomain === '' ? 'Search titles, studios, barcodes, catalogue numbers' : 'Search ' . $searchDomain ?>"
+             value="<?= e(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>"
              aria-label="<?= $searchDomain === '' ? 'Search the collection' : 'Search ' . e($searchDomain) ?>">
     </form>
 

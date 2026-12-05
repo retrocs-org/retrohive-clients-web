@@ -2,14 +2,18 @@
   <div><span class="eyebrow"><?= e($library['name']) ?></span><h1>Library health</h1></div>
   <a class="btn" href="<?= e(url('/items', ['library' => $library['slug']])) ?>">Open collection</a>
 </div>
-<p><?= (int) $counts['total'] ?> owned or ordered entries in this library. An entry can appear in more than one view.</p>
-<?php $baseline = $history[0] ?? null; ?>
-<?php if ($baseline === null): ?>
-  <p class="hint">Changes appear after the first daily snapshot. Counts cover the last 30 days.</p>
+<?php if ((int) $counts['total'] === 0): ?>
+  <p>No owned or ordered entries yet. Cleanup counts will appear as you add entries to this library.</p>
 <?php else: ?>
+  <p><?= (int) $counts['total'] ?> owned or ordered entries in this library. An entry can appear in more than one view.</p>
+<?php endif; ?>
+<?php $baseline = $history[0] ?? null; ?>
+<?php if ($baseline === null && (int) $counts['total'] > 0): ?>
+  <p class="hint">Changes appear after the first daily snapshot. Counts cover the last 30 days.</p>
+<?php elseif ($baseline !== null): ?>
   <p class="hint">Compared with the snapshot from <time datetime="<?= e($baseline['date']) ?>"><?= e($baseline['date']) ?></time>.</p>
 <?php endif; ?>
-<div class="grid">
+<div class="grid library-health-grid">
   <?php foreach (COLLECTION_CLEANUP_VIEWS as $key => [$label, $filters]): ?>
     <section class="panel">
       <h2 class="panel__title"><?= e($label) ?></h2>

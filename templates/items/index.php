@@ -3,8 +3,8 @@
        @var array $categories @var array $genres */
 $heading = ['software' => 'Software', 'hardware' => 'Hardware',
             'video' => 'Video', 'audio' => 'Audio'][$domain ?? ''] ?? 'Collection';
-$pageUrl = fn(int $p) => url('/items', array_filter(array_merge($active, ['sort' => $sort, 'domain' => $domain, 'view' => $view, 'page' => $p])));
-$viewUrl = fn(string $v) => url('/items', array_filter(array_merge($active, ['sort' => $sort, 'domain' => $domain, 'view' => $v])));
+$pageUrl = fn(int $p) => url('/items', array_filter(array_merge($active, ['domain' => $domain, 'view' => $view, 'page' => $p])));
+$viewUrl = fn(string $v) => url('/items', array_filter(array_merge($active, ['domain' => $domain, 'view' => $v])));
 // "Developer" carries the maker on every domain - a studio, an artist,
 // or a hardware manufacturer, the same column under the name each
 // domain actually calls it. Hardware has no separate publisher concept
@@ -30,9 +30,9 @@ $showKindColumn = in_array($domain, ['software', 'hardware', null], true);
 // film or a record, so kind drops out entirely for those two domains
 // rather than offering a choice that can never apply.
 $searchPlaceholder = [
-    'video' => 'Title, studio, catalog no.',
-    'audio' => 'Title, artist, catalog no.',
-][$domain ?? ''] ?? 'Title, developer, catalog no.';
+    'video' => 'Title, studio, barcode',
+    'audio' => 'Title, artist, barcode',
+][$domain ?? ''] ?? 'Title, maker, barcode';
 $showKindFilter = in_array($domain, ['software', 'video', null], true);
 // Everything with genres is browsed by genre, across every platform that has
 // one; hardware alone keeps the platform's own branch, because there the
@@ -154,13 +154,6 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
   </form>
 </details>
 
-<nav class="formactions" aria-label="Collection cleanup views">
-  <?php foreach (COLLECTION_CLEANUP_VIEWS as [$label, $criteria]): ?>
-    <a class="btn btn--sm" href="<?= e(url('/items', $criteria + $libraryQuery + array_filter(['domain' => $domain]))) ?>"
-      <?= array_intersect_assoc($criteria, $active) === $criteria ? 'aria-current="true"' : '' ?>><?= e($label) ?></a>
-  <?php endforeach; ?>
-</nav>
-
 <form class="filters" method="get" action="<?= e(url('/items')) ?>" data-autofilter>
   <input type="hidden" name="library" value="<?= e($library['slug']) ?>">
   <?php foreach (['duplicate_barcode', 'missing_parts'] as $cleanupKey): ?>
@@ -169,7 +162,16 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
     <?php endif; ?>
   <?php endforeach; ?>
   <?php if ($domain !== null): ?><input type="hidden" name="domain" value="<?= e($domain) ?>"><?php endif; ?>
-  <div class="filters__grid filters__grid--row">
+  <nav class="collection-cleanup" aria-label="Collection cleanup views">
+    <?php foreach (COLLECTION_CLEANUP_VIEWS as [$label, $criteria]):
+        $isActive = array_intersect_assoc($criteria, $active) === $criteria; ?>
+      <a class="btn btn--sm<?= $isActive ? ' btn--accent' : '' ?>"
+        href="<?= e(url('/items', $criteria + $libraryQuery + array_filter(['domain' => $domain, 'view' => $view]))) ?>"
+        <?= $isActive ? 'aria-current="true"' : '' ?>><?= e($label) ?></a>
+    <?php endforeach; ?>
+  </nav>
+
+  <div class="filters__grid filters__grid--row collection-filter-grid">
     <div class="field">
       <label for="f-q">Search</label>
       <input id="f-q" type="search" name="q" value="<?= e($active['q'] ?? '') ?>" placeholder="<?= e($searchPlaceholder) ?>">
@@ -307,7 +309,9 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
           // way the old table did it - carried here as a hidden field
           // so changing a filter doesn't reset whatever order a header
           // click already set. ?>
-    <input type="hidden" name="sort" value="<?= e($sort) ?>">
+    <?php if (isset($active['sort'])): ?>
+      <input type="hidden" name="sort" value="<?= e($active['sort']) ?>">
+    <?php endif; ?>
   </div>
 
   <div class="filters__foot">
@@ -324,23 +328,32 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
       // Enter without any help.
       ?>
       <button class="btn btn--accent btn--sm" type="submit" data-autofilter-submit>Filter</button>
-      <a class="btn btn--sm" href="<?= e(url('/items', array_filter(['domain' => $domain]))) ?>">Clear filters</a>
+      <a class="btn btn--sm" href="<?= e(url('/items', $libraryQuery + array_filter(['domain' => $domain, 'view' => $view]))) ?>">Clear filters</a>
     </span>
   </div>
 </form>
 
 <?php if ($rows !== [] && (ACCESS_RANK[$library['access'] ?? 'none'] ?? 0) >= ACCESS_RANK['contributor']): ?>
-<form id="bulk-edit" class="formactions" method="post" action="<?= e(url('/items/bulk/review', $libraryQuery)) ?>">
-  <?= csrf_field() ?>
-  <?php foreach ($collectionQuery as $name => $value): ?>
-    <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
-  <?php endforeach; ?>
-  <?php if ($hasEditableRows): ?><button type="submit" class="btn btn--sm">Review bulk edit</button><?php endif; ?>
-  <button type="submit" class="btn btn--sm" formaction="<?= e(url('/items/bulk/jobs', $libraryQuery)) ?>">
-    Review all matching entries
-  </button>
-  <span class="hint">Select entries on this page or review every editable match.</span>
-</form>
+<details class="collection-selection">
+  <summary class="btn btn--sm">Select items</summary>
+  <form id="bulk-edit" class="collection-selection__actions" method="post" action="<?= e(url('/items/bulk/review', $libraryQuery)) ?>">
+    <?= csrf_field() ?>
+    <?php foreach ($collectionQuery as $name => $value): ?>
+      <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
+    <?php endforeach; ?>
+    <?php if ($hasEditableRows): ?>
+      <div class="collection-selection__tools" data-selection-tools hidden>
+        <span class="hint" data-selection-count role="status">0 selected</span>
+        <button type="button" class="btn btn--sm" data-select-page>Select this page</button>
+        <button type="button" class="btn btn--sm" data-clear-selection>Clear selection</button>
+      </div>
+      <button type="submit" class="btn btn--sm btn--accent" data-review-selected>Review selected items</button>
+    <?php endif; ?>
+    <button type="submit" class="btn btn--sm" formaction="<?= e(url('/items/bulk/jobs', $libraryQuery)) ?>">
+      Review all editable matches
+    </button>
+  </form>
+</details>
 <?php endif; ?>
 
 <?php if (!$rows): ?>
@@ -365,14 +378,18 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
   </div>
 <?php elseif ($view === 'cards'): ?>
 
-<div class="grid">
+<div class="grid collection-results">
   <?php foreach ($rows as $it): ?>
     <div>
-      <?php if (!empty($it['can_edit'])): ?>
-        <label class="checkline">
-          <input type="checkbox" name="item_ids[]" value="<?= (int) $it['id'] ?>" form="bulk-edit"
-            aria-label="Select <?= e($it['title']) ?>"> Select
-        </label>
+      <?php if ($hasEditableRows): ?>
+        <div class="collection-select-card">
+          <?php if (!empty($it['can_edit'])): ?>
+            <label class="checkline">
+              <input type="checkbox" name="item_ids[]" value="<?= (int) $it['id'] ?>" form="bulk-edit"
+                aria-label="Select <?= e($it['title']) ?>"> Select
+            </label>
+          <?php endif; ?>
+        </div>
       <?php endif; ?>
       <?php partial('item_card', ['it' => $it]); ?>
       <?php if (($active['duplicate_barcode'] ?? '') === '1' && !empty($it['can_edit'])): ?>
@@ -384,11 +401,14 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
 
 <?php else: ?>
 
-<section class="panel">
+<section class="panel collection-results">
   <table class="table">
     <thead>
       <tr>
-        <th></th>
+        <?php if ($hasEditableRows): ?>
+          <th scope="col" class="collection-select-column"><span class="sr-only">Select</span></th>
+        <?php endif; ?>
+        <th scope="col"><span class="sr-only">Thumbnail</span></th>
         <?php partial('sort_header', ['label' => 'Title', 'key' => 'title', 'sort' => $sort, 'active' => $active, 'domain' => $domain, 'view' => $view]); ?>
         <?php if ($showKindColumn): ?>
           <?php partial('sort_header', ['label' => 'Kind', 'key' => 'kind', 'sort' => $sort, 'active' => $active, 'domain' => $domain, 'view' => $view]); ?>
@@ -409,11 +429,15 @@ $hasEditableRows = in_array(true, array_map(static fn(array $row): bool => !empt
     <tbody>
       <?php foreach ($rows as $r): ?>
       <tr>
+        <?php if ($hasEditableRows): ?>
+          <td class="collection-select-column">
+            <?php if (!empty($r['can_edit'])): ?>
+              <input type="checkbox" name="item_ids[]" value="<?= (int) $r['id'] ?>" form="bulk-edit"
+                aria-label="Select <?= e($r['title']) ?>">
+            <?php endif; ?>
+          </td>
+        <?php endif; ?>
         <td style="width:3rem">
-          <?php if (!empty($r['can_edit'])): ?>
-            <input type="checkbox" name="item_ids[]" value="<?= (int) $r['id'] ?>" form="bulk-edit"
-              aria-label="Select <?= e($r['title']) ?>">
-          <?php endif; ?>
           <?php if (!empty($r['cover']['thumb'])): ?>
             <img src="<?= e($r['cover']['thumb']) ?>" alt="" style="width:2.4rem;height:2.4rem;object-fit:cover;border-radius:4px">
           <?php endif; ?>

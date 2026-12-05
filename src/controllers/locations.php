@@ -147,6 +147,17 @@ function locations_save(): void
     redirect('/locations');
 }
 
+function locations_inventory_open(): void
+{
+    $code = $_GET['label'] ?? null;
+    if (!isset($_SESSION['api_token']) && is_string($code)
+        && preg_match('/\ARH1:[a-f0-9]{24}:l:([1-9][0-9]{0,9}):[1-9][0-9]{0,9}\z/', $code, $parts)) {
+        $_SESSION['shelf_label_return'] = ['library' => (int) $parts[1], 'label' => $code];
+    }
+    require_login();
+    locations_inventory();
+}
+
 function locations_inventory(): void
 {
     $library = working_library();
@@ -158,6 +169,27 @@ function locations_inventory(): void
     $path = '/locations/inventory';
     $listPath = '/libraries/' . $libraryId . '/inventories';
     $id = (int) ($_GET['inventory'] ?? $_SESSION['shelf_inventory_id'][$libraryId] ?? 0);
+    $selectedLocation = null;
+    $shelfCode = is_string($_GET['label'] ?? null) ? trim($_GET['label']) : '';
+    if ($shelfCode !== '' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        $label = catalogue_label_decode($shelfCode, $client);
+        if (($label['kind'] ?? '') === 'location' && $label['library'] === $libraryId) {
+            $selectedLocation = $label['id'];
+            [$history, $status] = $client->get($listPath);
+            $id = 0;
+            if ($status === 200) {
+                foreach ($history['data'] as $entry) {
+                    if ($entry['location_id'] === $selectedLocation && $entry['finished_at'] === null) {
+                        $id = (int) $entry['id'];
+                        break;
+                    }
+                }
+            }
+        } else {
+            flash('error', 'Use a shelf label for this RetroHive library.');
+        }
+    }
+
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         csrf_verify();
@@ -210,22 +242,42 @@ function locations_inventory(): void
         $locations = $places['data'] ?? [];
         $saved = $history['data'] ?? [];
     } elseif ($inventory['can_edit'] && $search !== '') {
-        [$body, $status] = $client->get('/items', [
-            'library_id' => $libraryId, 'status' => 'owned', 'per_page' => 30,
-            ($mode === 'barcode' ? 'barcode' : 'q') => $search,
-        ]);
-        if ($status !== 200) {
-            flash('error', $body['error']['message'] ?? 'Could not find matching items.');
+        if (str_starts_with($search, 'RH1:')) {
+            $label = catalogue_label_decode($search, $client);
+            if (($label['kind'] ?? '') === 'item') {
+                [$body, $status] = $client->get('/items/' . $label['id']);
+                $item = $body['data'] ?? [];
+                if ($status === 200 && (int) ($item['library']['id'] ?? 0) === $libraryId
+                    && ($item['status'] ?? '') === 'owned') {
+                    $matches = [$item];
+                }
+            } else {
+                flash('error', 'Use a copy label for this RetroHive installation.');
+            }
         } else {
-            $matches = $body['data'] ?? [];
-            if (!empty($body['meta']['has_more'])) {
-                flash('error', 'There are more matches. Narrow your search to choose a copy.');
+            [$body, $status] = $client->get('/items', [
+                'library_id' => $libraryId, 'status' => 'owned', 'per_page' => 30,
+                ($mode === 'barcode' ? 'barcode' : 'q') => $search,
+            ]);
+            if ($status !== 200) {
+                flash('error', $body['error']['message'] ?? 'Could not find matching items.');
+            } else {
+                $matches = $body['data'] ?? [];
+                if (!empty($body['meta']['has_more'])) {
+                    flash('error', 'There are more matches. Narrow your search to choose a copy.');
+                }
             }
         }
     }
+    $quickAddLocation = $inventory !== null ? (int) $inventory['location_id'] : null;
+    if ($inventory === null && $selectedLocation !== null
+        && in_array($selectedLocation, array_map('intval', array_column($locations, 'id')), true)) {
+        $quickAddLocation = $selectedLocation;
+    }
     render('locations/inventory', [
         'pageTitle' => 'Shelf inventory', 'locations' => $locations, 'inventory' => $inventory,
+        'library' => $library, 'quickAddLocation' => $quickAddLocation,
         'saved' => $saved, 'canStart' => is_admin() || (ACCESS_RANK[$library['access'] ?? 'none'] ?? 0) >= ACCESS_RANK['contributor'],
-        'search' => $search, 'matches' => $matches, 'mode' => $mode,
+        'search' => $search, 'matches' => $matches, 'mode' => $mode, 'selectedLocation' => $selectedLocation,
     ]);
 }

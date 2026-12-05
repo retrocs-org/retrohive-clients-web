@@ -691,7 +691,6 @@ h3 { font-size: 1rem; }
 }
 
 /* A row that has just been moved, so the eye can find it again. */
-.treerow.just-moved { background: var(--surface); border-radius: 4px; }
 .treeact {
   display: inline-block;
   padding: 0 .3rem;
@@ -1975,20 +1974,9 @@ dialog.lightbox .lightbox__cap { color: var(--dim); font-size: .82rem; padding: 
 .specrow__move .btn { padding: 0 .45rem; }
 .specrow__move .btn[disabled] { opacity: .35; cursor: default; }
 
-.treerow.just-moved { background: var(--surface1); border-radius: 6px; }
-
-.treelist[data-tree] .treerow:is([data-order-changed], [data-details-changed], [data-picture-changed]) {
-  background: var(--surface);
-  border-radius: 6px;
-}
 .treelist[data-tree] .treerow[data-depth="0"] > a,
-.treelist[data-tree] .treerow:is([data-order-changed], [data-details-changed], [data-picture-changed]) > a {
+.treelist[data-tree] .treerow:is([data-order-changed], [data-details-changed], [data-picture-changed]) > a > [data-category-label] {
   font-weight: 700;
-}
-.category-unsaved {
-  color: var(--accent);
-  font-size: .75rem;
-  font-weight: 600;
 }
 
 /* Category editor rows: the node fills the line, its controls sit at the end and
@@ -2317,4 +2305,78 @@ tr.is-off > td a { color: var(--dim); }
 
 .copy-comparison img {
     object-fit: cover;
+}
+
+
+.collection-cleanup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: .85rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 1101px) {
+  .collection-filter-grid {
+    grid-template-columns: minmax(12rem, 1.65fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .collection-filter-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+  .collection-filter-grid > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.collection-selection {
+  margin-bottom: .7rem;
+}
+.collection-selection > summary {
+  display: inline-flex;
+  cursor: pointer;
+}
+.collection-selection__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: .35rem 0 0 .4rem;
+}
+
+.collection-selection__tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+.collection-selection__tools [data-selection-count] {
+  margin-inline: .25rem;
+  white-space: nowrap;
+}
+
+.collection-results .collection-select-column,
+.collection-results .collection-select-card {
+  display: none;
+}
+.collection-selection[open] ~ .collection-results .collection-select-column {
+  display: table-cell;
+  width: 1%;
+  text-align: center;
+  vertical-align: middle;
+}
+.collection-selection[open] ~ .collection-results .collection-select-card {
+  display: block;
+  min-height: 1.6rem;
+}
+
+.library-health-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: stretch;
+}
+.library-health-grid > .panel {
+  margin: 0;
 }

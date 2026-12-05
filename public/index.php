@@ -80,6 +80,7 @@ require APP_ROOT . '/src/controllers/auth.php';
 require APP_ROOT . '/src/controllers/companies.php';
 require APP_ROOT . '/src/controllers/titles.php';
 require APP_ROOT . '/src/controllers/locations.php';
+require APP_ROOT . '/src/controllers/labels.php';
 require APP_ROOT . '/src/controllers/tags.php';
 require APP_ROOT . '/src/controllers/platforms.php';
 require APP_ROOT . '/src/controllers/categories.php';
@@ -87,6 +88,7 @@ require APP_ROOT . '/src/controllers/manage.php';
 require APP_ROOT . '/src/controllers/people.php';
 require APP_ROOT . '/src/controllers/credit_roles.php';
 require APP_ROOT . '/src/controllers/items.php';
+require APP_ROOT . '/src/controllers/search.php';
 require APP_ROOT . '/src/controllers/item_workflows.php';
 require APP_ROOT . '/src/controllers/collection_health.php';
 require APP_ROOT . '/src/controllers/bulk_jobs.php';
@@ -180,7 +182,9 @@ $routes = [
     ['POST', '#^/titles/(\d+)/credits$#',
                                          function ($id) { require_login(); titles_credits_save((int) $id); }],
 
-    ['GET',  '#^/locations/inventory$#', function () { require_login(); locations_inventory(); }],
+    ['GET',  '#^/labels$#', function () { require_login(); catalogue_labels(); }],
+    ['GET',  '#^/items/(\d+)/label$#', function ($id) { require_login(); catalogue_labels((int) $id); }],
+    ['GET',  '#^/locations/inventory$#', function () { locations_inventory_open(); }],
     ['POST', '#^/locations/inventory$#', function () { require_login(); locations_inventory(); }],
     ['GET',  '#^/locations$#',          function () { require_login(); locations_index(); }],
     ['POST', '#^/locations$#',          function () { require_login(); locations_save(); }],
@@ -214,6 +218,7 @@ $routes = [
     ['GET',  '#^/credit-roles/new$#',   function () { require_login(); credit_roles_new(); }],
     ['POST', '#^/credit-roles$#',       function () { require_login(); credit_roles_save(); }],
 
+    ['GET',  '#^/search$#',             function () { require_login(); collection_search(); }],
     ['GET',  '#^/items$#',              function () { require_login(); items_index(); }],
     ['POST', '#^/items$#',              function () { require_login(); items_store(); }],
     ['GET',  '#^/items/new$#',          function () { require_login(); items_new(); }],

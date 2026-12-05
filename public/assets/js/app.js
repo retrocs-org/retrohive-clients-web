@@ -499,7 +499,6 @@
       if (!tree || !bar) { return; }
 
       var fields = bar.querySelector('[data-order-fields]');
-      var count = bar.querySelector('[data-order-count]');
       var undo = bar.querySelector('[data-order-cancel]');
       var details = document.querySelector('[data-category-details]');
       var picture = document.querySelector('[data-category-picture]');
@@ -524,26 +523,16 @@
         return positions;
       }
 
-      function markRow(row, attribute, changed) {
-        row.toggleAttribute(attribute, changed);
-        var badge = row.querySelector('[data-category-unsaved]');
-        if (badge) {
-          badge.hidden = !row.matches('[data-order-changed], [data-details-changed], [data-picture-changed]');
-        }
-      }
-
       function refreshOrder() {
         var current = rows();
         var positions = siblingPositions(current);
-        var changed = 0;
+        orderDirty = false;
         current.forEach(function (row) {
           var moved = positions.get(row) !== originalPositions.get(row);
-          markRow(row, 'data-order-changed', moved);
-          if (moved) { changed++; }
+          row.toggleAttribute('data-order-changed', moved);
+          orderDirty = orderDirty || moved;
         });
-        orderDirty = changed > 0;
         bar.hidden = !orderDirty;
-        count.textContent = orderDirty ? changed + (changed === 1 ? ' row reordered' : ' rows reordered') : '';
         fields.replaceChildren();
         if (!orderDirty) { return; }
         current.forEach(function (row) {
@@ -565,7 +554,7 @@
         var originalRole = role && (selectedRole ? selectedRole.value : role.options[0].value);
         detailsDirty = name.value !== name.defaultValue || Boolean(role && role.value !== originalRole);
         if (!row) { return; }
-        markRow(row, 'data-details-changed', detailsDirty);
+        row.toggleAttribute('data-details-changed', detailsDirty);
         row.querySelector('[data-category-label]').textContent = name.value.trim() || name.defaultValue;
       }
 
@@ -578,7 +567,7 @@
         picture.addEventListener('change', function () {
           var row = document.getElementById('node-' + picture.dataset.categoryPicture);
           pictureDirty = picture.files.length > 0;
-          if (row) { markRow(row, 'data-picture-changed', pictureDirty); }
+          if (row) { row.toggleAttribute('data-picture-changed', pictureDirty); }
         });
         picture.form.addEventListener('submit', function () { submitting = 'picture'; });
       }
@@ -642,8 +631,6 @@
            browser knows where the pointer is. */
         tree.setAttribute('data-hover-lock', '');
 
-        row.classList.add('just-moved');
-        setTimeout(function () { row.classList.remove('just-moved'); }, 600);
         /* Focus follows the button so a keyboard can press it again - the row
            has moved out from under the pointer and the next arrow is wanted at
            the same place. A mouse press is different: it leaves the button
@@ -3322,3 +3309,38 @@ async function setupCaptureRetry(form) {
 }
 
 document.querySelectorAll('form[data-capture-queue]').forEach(setupCaptureRetry);
+
+(function () {
+  const form = document.getElementById('bulk-edit');
+  const tools = form?.querySelector('[data-selection-tools]');
+  if (!tools) return;
+
+  const count = tools.querySelector('[data-selection-count]');
+  const selectPage = tools.querySelector('[data-select-page]');
+  const clearSelection = tools.querySelector('[data-clear-selection]');
+  const review = form.querySelector('[data-review-selected]');
+  const items = Array.from(form.elements).filter((control) => control.name === 'item_ids[]' && !control.disabled);
+
+  function refreshSelection() {
+    const selected = items.filter((item) => item.checked).length;
+    count.textContent = selected + ' selected';
+    selectPage.disabled = selected === items.length;
+    clearSelection.disabled = selected === 0;
+    review.disabled = selected === 0;
+  }
+
+  selectPage.addEventListener('click', () => {
+    items.forEach((item) => { item.checked = true; });
+    refreshSelection();
+    if (selectPage.disabled) review.focus();
+  });
+  clearSelection.addEventListener('click', () => {
+    items.forEach((item) => { item.checked = false; });
+    refreshSelection();
+    if (clearSelection.disabled) selectPage.focus();
+  });
+  items.forEach((item) => item.addEventListener('change', refreshSelection));
+  window.addEventListener('pageshow', refreshSelection);
+  tools.hidden = false;
+  refreshSelection();
+})();
